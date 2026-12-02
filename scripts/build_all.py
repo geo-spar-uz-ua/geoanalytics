@@ -22,6 +22,16 @@ def tiles_of(pts):
     xs=[p[0] for p in pts]; ys=[p[1] for p in pts]
     return [(i,j) for i in rng(min(xs),max(xs),OX,TW,BX) for j in rng(min(ys),max(ys),OY,TH,BY)]
 def core_of(lon,lat): return (math.floor((lon-OX)/TW), math.floor((lat-OY)/TH))
+# Тип будівлі для шару «Будівлі»: 1 багатоквартирні, 2 приватні, 3 торгові й офісні, 4 громадські, 5 господарські, 0 інше
+BT={1:{'apartments','residential','dormitory','terrace'},2:{'house','detached','semidetached_house','bungalow','farm','cabin'},
+    3:{'retail','commercial','office','supermarket','kiosk','hotel','mall'},
+    4:{'school','university','college','kindergarten','hospital','public','government','civic','church','cathedral','chapel','synagogue','train_station','transportation','sports_hall','stadium'},
+    5:{'industrial','warehouse','garage','garages','shed','service','roof','hut','farm_auxiliary','barn','greenhouse','construction'}}
+def btype(b):
+    for k,v in BT.items():
+        if b in v: return k
+    return 0
+BMX,BMY=0.02,0.015        # запас для шару будівель навколо ядра квадрата, градусів
 
 d=extract(sys.argv[1:3])
 print('extract', {k:len(v) for k,v in d.items() if isinstance(v,list)}, d['meta'], flush=True)
@@ -44,6 +54,8 @@ print('tiles wanted',len(want),flush=True)
 
 if os.path.isdir(OUT+'/t'): shutil.rmtree(OUT+'/t')
 os.makedirs(OUT+'/t',exist_ok=True)
+if os.path.isdir(OUT+'/b'): shutil.rmtree(OUT+'/b')
+os.makedirs(OUT+'/b',exist_ok=True)
 tiles=[]
 for n,(i,j) in enumerate(sorted(want)):
     core=[round(OX+i*TW,4),round(OY+j*TH,4),round(OX+(i+1)*TW,4),round(OY+(j+1)*TH,4)]
@@ -56,6 +68,22 @@ for n,(i,j) in enumerate(sorted(want)):
     s=json.dumps(B,ensure_ascii=False,separators=(',',':'))
     open('%s/t/%d_%d.json'%(OUT,i,j),'w').write(s)
     tiles.append([i,j,len(s.encode())//1024])
+    # контури будівель ядра квадрата з невеликим запасом: окремий файл, сайт вантажить його лише при наближенні
+    bl=[]
+    for b in sub.get('bld',[]):
+        if not (core[0]-BMX<=b['lon']<=core[2]+BMX and core[1]-BMY<=b['lat']<=core[3]+BMY): continue
+        f=[]; px=py=None
+        for x,y in b['pts']:
+            X,Y=q(x,y)
+            if X==px and Y==py: continue
+            f+=[X,Y]; px,py=X,Y
+        if len(f)<6: continue
+        try: lv=round(float(b['lv']),1)
+        except Exception: lv=0
+        if not math.isfinite(lv): lv=0
+        bl.append([btype(b['b']),lv,[f[0],f[1]]+[f[k]-f[k-2] for k in range(2,len(f))]])
+    sb=json.dumps(dict(meta=dict(osm=d['meta']['osm_timestamp'],src=' '.join(SRC),license='ODbL 1.0',built=datetime.date.today().isoformat(),n=len(bl),enc='d'),b=bl),ensure_ascii=False,separators=(',',':'))
+    open('%s/b/%d_%d.json'%(OUT,i,j),'w').write(sb)
     if n%25==0: print(n,len(want),(i,j),len(s.encode())//1024,'KB',flush=True)
 
 # ---- оглядовий шар обох областей
