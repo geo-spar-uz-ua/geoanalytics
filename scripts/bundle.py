@@ -6,7 +6,8 @@ import numpy as np, h3
 from shapely.geometry import LineString, Point, Polygon
 from shapely.strtree import STRtree
 
-def make_bundle(d, BBOX, ORIGIN, CITY, SRC, CORE):
+def make_bundle(d, BBOX, ORIGIN, CITY, SRC, CORE, POP=None, POPMETA=None):
+    # POP: {клітинка H3 рівня 10: жителів} з WorldPop для квадрата (оцінка моделі); None — населення немає
     OX,OY=ORIGIN
     LAT0=(BBOX[1]+BBOX[3])/2; LON0=(BBOX[0]+BBOX[2])/2; KX=111320*math.cos(math.radians(LAT0)); KY=110540
     def xy(lon,lat): return ((lon-LON0)*KX,(lat-LAT0)*KY)
@@ -85,10 +86,12 @@ def make_bundle(d, BBOX, ORIGIN, CITY, SRC, CORE):
     for pg,b in zip(bpoly,bmeta):
         if b['kind'] in ('apt','house','yes') and pg.area>=30:
             hexes[h3.latlng_to_cell(b['lat'],b['lon'],10)][4]+=pg.area*levels(b)
+    if POP:
+        for c in POP: hexes[c]  # клітинки з населенням, але без будинків в OSM, теж потрібні
     hexout=[]
     for c,(n,a,ho,ye,r) in hexes.items():
         lat,lon=h3.cell_to_latlng(c); i,off=snap(lon,lat)
-        hexout.append([ [v for la,lo in h3.cell_to_boundary(c) for v in q(lo,la)], n,a,ho,ye,round(r), i, off ])
+        hexout.append([ [v for la,lo in h3.cell_to_boundary(c) for v in q(lo,la)], n,a,ho,ye,round(r), i, off, round(POP.get(c,0.0),1) if POP else 0 ])
 
     # ---- footprint lookup for area estimates
     tree=STRtree(bpoly); byid={b['id']:k for k,b in enumerate(bmeta)}
@@ -160,7 +163,7 @@ def make_bundle(d, BBOX, ORIGIN, CITY, SRC, CORE):
         if r['h'] in MAJOR and r['name'] and r['name'] not in seenl and len(r['pts'])>=4:
             seenl.add(r['name']); m=r['pts'][len(r['pts'])//2]; labels.append([r['name']]+q(*m))
     B=dict(meta=dict(city=CITY,kxq=round(KX/1e5,5),kyq=round(KY/1e5,5),osm=d['meta']['osm_timestamp'],src=SRC,
-                     license='ODbL 1.0',built=__import__('datetime').date.today().isoformat(),origin=[OX,OY],bbox=BBOX,core=CORE,K=round(K,3),medapt=medapt,cap=CAP,nb=len(d['bld'])),
+                     license='ODbL 1.0',built=__import__('datetime').date.today().isoformat(),origin=[OX,OY],bbox=BBOX,core=CORE,K=round(K,3),medapt=medapt,cap=CAP,nb=len(d['bld']),pop=POPMETA),
            g=dict(n=nodes,e=edges), hex=hexout, pois=pois, roads=roads, water=water, rail=rail, labels=labels)
 
     return B

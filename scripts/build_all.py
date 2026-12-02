@@ -4,6 +4,7 @@
 # щоб зони пішки й модель Хаффа біля краю квадрата рахувались повністю.
 import json, math, os, sys, shutil, collections, datetime
 import h3
+import numpy as np
 from shapely.geometry import LineString
 sys.path.insert(0,os.path.dirname(__file__))
 from extract import extract
@@ -32,6 +33,31 @@ def btype(b):
         if b in v: return k
     return 0
 BMX,BMY=0.02,0.015        # запас для шару будівель навколо ядра квадрата, градусів
+
+# ---- населення: WorldPop R2025A, 100 м, constrained (оцінка моделі, не перепис); файл качає крок збірки
+POPF=os.environ.get('POP_TIF','pop.tif'); popsrc=None; POPMETA=None
+if os.path.exists(POPF) and os.path.getsize(POPF)>1000000:
+    import rasterio
+    from rasterio.windows import Window
+    popsrc=rasterio.open(POPF)
+    POPMETA=dict(src=os.environ.get('POP_URL',''),model='WorldPop R2025A v1, constrained, 100 м',year=os.environ.get('POP_YEAR',''),license='CC BY 4.0',
+                 loaded=datetime.date.today().isoformat())
+    print('population', POPF, popsrc.width, popsrc.height, flush=True)
+else: print('population: файлу немає, збірка без населення', flush=True)
+def pop_cells(bb):
+    if popsrc is None: return None
+    inv=~popsrc.transform
+    c0,r0=inv*(bb[0],bb[3]); c1,r1=inv*(bb[2],bb[1])
+    c0=max(int(math.floor(c0)),0); r0=max(int(math.floor(r0)),0); c1=min(int(math.ceil(c1)),popsrc.width); r1=min(int(math.ceil(r1)),popsrc.height)
+    if c1<=c0 or r1<=r0: return {}
+    w=Window(c0,r0,c1-c0,r1-r0); a=popsrc.read(1,window=w).astype('float64'); tr=popsrc.window_transform(w)
+    m=np.isfinite(a)&(a>0)
+    if popsrc.nodata is not None and np.isfinite(popsrc.nodata): m&=(a!=popsrc.nodata)
+    out=collections.defaultdict(float)
+    for rr,cc in zip(*np.nonzero(m)):
+        lon,lat=tr*(cc+0.5,rr+0.5)
+        out[h3.latlng_to_cell(lat,lon,10)]+=float(a[rr,cc])
+    return out
 
 d=extract(sys.argv[1:3])
 print('extract', {k:len(v) for k,v in d.items() if isinstance(v,list)}, d['meta'], flush=True)
@@ -63,7 +89,7 @@ for n,(i,j) in enumerate(sorted(want)):
     sub=bk.get((i,j),{})
     dt=dict(meta=d['meta'],roads=sub.get('roads',[]),bld=sub.get('bld',[]),pois=sub.get('pois',[]),water=sub.get('water',[]),rail=sub.get('rail',[]))
     if not dt['roads']: continue
-    B=make_bundle(dt,bbox,[OX,OY],'%d_%d'%(i,j),' '.join(SRC),core)
+    B=make_bundle(dt,bbox,[OX,OY],'%d_%d'%(i,j),' '.join(SRC),core,pop_cells(bbox),POPMETA)
     if B is None: continue
     s=json.dumps(B,ensure_ascii=False,separators=(',',':'))
     open('%s/t/%d_%d.json'%(OUT,i,j),'w').write(s)
