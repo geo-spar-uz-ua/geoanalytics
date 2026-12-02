@@ -12,18 +12,18 @@
 :root{
   --bg:#f3f5f4; --panel:#ffffff; --ink:#16211f; --muted:#5d6b68; --line:#d9dfdd; --accent:#0b6e5f;
   --land:#eef1ef; --water:#bcd8e6; --road:#ffffff; --road-edge:#c9d1ce; --rail:#9aa5a2;
-  --own:#16211f; --cand:#0b6e5f; --direct:#d0362f; --format:#e08a1a; --local:#b5367a; --other:#6f8296; --spec:#a9b4b1; --magnet:#6b4fb3; --svc:#b9a7e6; --stop:#2f7fc1;
+  --own:#16211f; --cand:#0b6e5f; --direct:#d0362f; --format:#e08a1a; --local:#b5367a; --other:#6f8296; --spec:#a9b4b1; --magnet:#6b4fb3; --svc:#b9a7e6; --stop:#2f7fc1; --ftg:#c2185b; --bld:#dde2df; --bld-res:#c9d1cd; --bld-com:#ead9c4; --bld-pub:#dcd2ea; --bld-ind:#d4d4cf; --bld-edge:#b3bdb9;
   --zone:#0b6e5f; --hex1:#e3efe9; --hex2:#b9dbcd; --hex3:#84c1ab; --hex4:#479d84; --hex5:#0b6e5f; --warn:#e08a1a;
   --font-display:"Unbounded","Onest",system-ui,sans-serif; --font-body:"Onest",system-ui,-apple-system,"Segoe UI",sans-serif;
 }
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
   --bg:#101615; --panel:#18201f; --ink:#e8eeec; --muted:#9aa8a4; --line:#2c3836; --accent:#4fc7b0;
   --land:#161d1c; --water:#1d3442; --road:#2e3a38; --road-edge:#222c2a; --rail:#55615e;
-  --own:#f2f6f5; --cand:#4fc7b0; --direct:#ff6b61; --format:#f2a53c; --local:#ef7fb6; --other:#8fa3b8; --spec:#5e6c69; --magnet:#a58cf0; --svc:#6d5ea3; --stop:#5aa9e6;
+  --own:#f2f6f5; --cand:#4fc7b0; --direct:#ff6b61; --format:#f2a53c; --local:#ef7fb6; --other:#8fa3b8; --spec:#5e6c69; --magnet:#a58cf0; --svc:#6d5ea3; --stop:#5aa9e6; --ftg:#ff5fa2; --bld:#2e3836; --bld-res:#3d4a47; --bld-com:#4d402f; --bld-pub:#413756; --bld-ind:#363733; --bld-edge:#566461;
   --zone:#4fc7b0; --hex1:#1c2b28; --hex2:#1f433b; --hex3:#23604f; --hex4:#2c8a6f; --hex5:#4fc7b0; --warn:#f2a53c; color-scheme:dark; } }
 :root[data-theme="dark"]{--bg:#101615; --panel:#18201f; --ink:#e8eeec; --muted:#9aa8a4; --line:#2c3836; --accent:#4fc7b0;
   --land:#161d1c; --water:#1d3442; --road:#2e3a38; --road-edge:#222c2a; --rail:#55615e;
-  --own:#f2f6f5; --cand:#4fc7b0; --direct:#ff6b61; --format:#f2a53c; --local:#ef7fb6; --other:#8fa3b8; --spec:#5e6c69; --magnet:#a58cf0; --svc:#6d5ea3; --stop:#5aa9e6;
+  --own:#f2f6f5; --cand:#4fc7b0; --direct:#ff6b61; --format:#f2a53c; --local:#ef7fb6; --other:#8fa3b8; --spec:#5e6c69; --magnet:#a58cf0; --svc:#6d5ea3; --stop:#5aa9e6; --ftg:#ff5fa2; --bld:#2e3836; --bld-res:#3d4a47; --bld-com:#4d402f; --bld-pub:#413756; --bld-ind:#363733; --bld-edge:#566461;
   --zone:#4fc7b0; --hex1:#1c2b28; --hex2:#1f433b; --hex3:#23604f; --hex4:#2c8a6f; --hex5:#4fc7b0; --warn:#f2a53c; color-scheme:dark;}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
@@ -254,7 +254,7 @@ let REG=null, TILES=new Set(), tileKey=null, loadingTile=null, loadTimer=0, last
 const DETAIL_S=0.05; // пікселів на метр: ближче цього підвантажуються деталі ділянки
 const CLASSES=['Прямі','За форматом','Місцеві мережі','Інші продуктові'];
 const CK={'Прямі':'direct','За форматом':'format','Місцеві мережі':'local','Інші продуктові':'other'};
-const LAYERS=[['direct','Прямі конкуренти',true],['format','За форматом',true],['local','Місцеві мережі',true],['other','Інші продуктові',true],['foodspec','Спеціалізовані продуктові',false],['nonfood','Непродовольчі',false],['magnet','Точки тяжіння',true],['service','Кафе, банки, аптеки',false],['stop','Зупинки',false],['parking','Паркінги',false]];
+const LAYERS=[['direct','Прямі конкуренти',true],['format','За форматом',true],['local','Місцеві мережі',true],['other','Інші продуктові',true],['ftg','Food to go: кавʼярні, фастфуд',true],['foodspec','Спеціалізовані продуктові',false],['nonfood','Непродовольчі',false],['magnet','Точки тяжіння',true],['service','Кафе, банки, аптеки',false],['stop','Зупинки',false],['parking','Паркінги',false],['bld','Будівлі (контури OSM)',true]];
 const on={}; LAYERS.forEach(l=>on[l[0]]=l[2]);
 const TYPE={supermarket:'супермаркет',convenience:'магазин біля дому',mall:'торговий центр',marketplace:'ринок',hospital:'лікарня',clinic:'клініка',university:'університет',college:'коледж',school:'школа',kindergarten:'дитсадок',townhall:'міська рада',theatre:'театр',cinema:'кінотеатр',bus_station:'автостанція',station:'вокзал',halt:'залізнична зупинка',hotel:'готель',guest_house:'гостьовий дім',hostel:'хостел',attraction:"пам'ятка",museum:'музей',bank:'банк',atm:'банкомат',cafe:"кав'ярня",fast_food:'фастфуд',restaurant:'ресторан',pub:'паб',bar:'бар',pharmacy:'аптека',post_office:'пошта',fuel:'АЗС',bus_stop:'зупинка',parking:'паркінг',bakery:'пекарня',butcher:"м'ясна крамниця",greengrocer:'овочі й фрукти',alcohol:'алкоголь',confectionery:'кондитерська',clothes:'одяг',shoes:'взуття',chemist:'дрогері',variety_store:'товари для дому',electronics:'електроніка',furniture:'меблі',hardware:'господарські товари'};
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -361,7 +361,7 @@ function calibBox(){const r=sel>=0||facs.length?ratios(scenario(false)):[];
 
 // ---------- drawing
 function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
-function readColors(){['land','water','road','road-edge','rail','own','cand','direct','format','local','other','spec','magnet','svc','stop','zone','ink','muted','panel','hex1','hex2','hex3','hex4','hex5'].forEach(k=>col[k]=css('--'+k)); draw()}
+function readColors(){['land','water','road','road-edge','rail','own','cand','direct','format','local','other','spec','magnet','svc','stop','zone','ink','muted','panel','hex1','hex2','hex3','hex4','hex5','ftg','bld','bld-res','bld-com','bld-pub','bld-ind','bld-edge'].forEach(k=>col[k]=css('--'+k)); draw()}
 function resize(){const r=cv.parentElement.getBoundingClientRect(); dpr=window.devicePixelRatio||1; W=r.width; H=r.height; cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr); draw()}
 function fitTo(q,rad){view.s=Math.min(W,H)/(rad*2.4); view.tx=W/2-mx(q[0])*view.s; view.ty=H/2-my(q[1])*view.s; draw()}
 function draw(){ if(need)return; need=true; requestAnimationFrame(render) }
@@ -422,6 +422,7 @@ function drawTile(s){ const f=sel>=0?facs[sel]:null;
   const sat=VIEW.bg==='sat';
   if(!sat){ ctx.fillStyle=col.water; ctx.beginPath(); B.water.forEach(w=>{if(w[0]==='p')poly(w[1],true)}); ctx.fill();
   lines(B.water.filter(w=>w[0]==='l').map(w=>w[1]),Math.max(1.5,10*s),col.water) }
+  if(!sat)drawBld(s);
   const hm=document.getElementById('hexmode').value;
   if(S&&hm!=='off'&&(f||hm==='bld')){const P=f?(f.kind==='cand'?scenario(true):scenario(false)):null; ctx.globalAlpha=.6; B.hex.forEach((h,i)=>{const c=hexColor(h,i,P); if(!c)return; ctx.beginPath(); poly(h[0],true); ctx.fillStyle=c; ctx.fill()}); ctx.globalAlpha=1}
   if(!sat){ if(s>0.28)lines(B.roads.c,Math.max(.6,2*s),col['road-edge']);
@@ -435,7 +436,7 @@ function drawTile(s){ const f=sel>=0?facs[sel]:null;
     ctx.beginPath(); c8.forEach(l=>poly(l,true)); ctx.fillStyle=col.zone; ctx.globalAlpha=.07; ctx.fill('evenodd'); ctx.globalAlpha=1; ctx.lineWidth=2.4; ctx.strokeStyle=col.zone; ctx.stroke();
     ctx.beginPath(); c4.forEach(l=>poly(l,true)); ctx.lineWidth=1.8; ctx.setLineDash([6,5]); ctx.stroke(); ctx.setLineDash([]) }
   if(s>0.45){ctx.font='500 11px Onest, sans-serif'; ctx.fillStyle=col.muted; ctx.textAlign='center'; B.labels.forEach(l=>{const x=sx(l[1]),y=sy(l[2]); if(x>0&&x<W&&y>0&&y<H)ctx.fillText(l[0],x,y-4)}); ctx.textAlign='left'}
-  ['parking','stop','service','nonfood','foodspec','magnet'].forEach(c=>{ if(!on[c])return; B.pois.forEach(p=>{ if(p.c===c)markAt(c,p.p) }) });
+  ['parking','stop','service','nonfood','foodspec','ftg','magnet'].forEach(c=>{ if(!on[c])return; B.pois.forEach(p=>{ if(p.c===c)markAt(c,p.p) }) });
   ['other','local','format','direct'].forEach(k=>{ if(!on[k])return; facs.forEach(fc=>{ if(fc.kind==='comp'&&CK[fc.cls]===k)markAt(k,fc.q) }) }) }
 // Ваші магазини й кандидати: на ділянці — з розрахунками, поза нею — з таблиці
 function regionList(){ if(!S)return []; const L=[];
@@ -453,7 +454,7 @@ function markAt(c,q){const x=sx(q[0]),y=sy(q[1]); if(x<-8||x>W+8||y<-8||y>H+8)re
   if(c==='magnet'){ctx.beginPath(); ctx.moveTo(x,y-5.5); ctx.lineTo(x+5.5,y); ctx.lineTo(x,y+5.5); ctx.lineTo(x-5.5,y); ctx.closePath(); ctx.fillStyle=col.magnet; ctx.fill(); ctx.lineWidth=1; ctx.strokeStyle=col.panel; ctx.stroke(); return}
   if(c==='stop'||c==='parking'){ctx.fillStyle=c==='stop'?col.stop:col.spec; ctx.fillRect(x-3,y-3,6,6); return}
   const big=c in {direct:1,format:1,local:1,other:1}; ctx.beginPath(); ctx.arc(x,y,big?5.5:3,0,6.3);
-  ctx.fillStyle=big?col[c]:c==='service'?col.svc:col.spec; ctx.fill(); if(big){ctx.lineWidth=1.3; ctx.strokeStyle=col.panel; ctx.stroke()}}
+  ctx.fillStyle=big?col[c]:c==='ftg'?col.ftg:c==='service'?col.svc:col.spec; ctx.fill(); if(big){ctx.lineWidth=1.3; ctx.strokeStyle=col.panel; ctx.stroke()}}
 
 // ---------- interaction
 const ptrs=new Map(); let moved=false, pinch=0;
@@ -513,7 +514,7 @@ async function loadTile(i,j){ const key=i+'_'+j; if(key===tileKey)return; if(!TI
   loadingTile=key; const el=document.getElementById('tileload'); el.style.display='';
   const keep=sel>=0&&facs[sel]?{kind:facs[sel].kind,name:facs[sel].name}:null;
   try{ const b=await getTile(key); if(loadingTile!==key)return;
-    B=b; tileKey=key; KXq=B.meta.kxq||KXq; KYq=B.meta.kyq||KYq; buildGraph(); cache={}; calibNote='';
+    B=b; tileKey=key; getB(key); KXq=B.meta.kxq||KXq; KYq=B.meta.kyq||KYq; buildGraph(); cache={}; calibNote='';
     if(S){ buildFacs(); sel=keep?facs.findIndex(f=>f.kind===keep.kind&&f.name===keep.name):-1; tabs(); layersBox(); srcBox(); card() } draw() }
   catch(e){ alert0('Не вдалося підвантажити ділянку карти: '+(e.message||e)) }
   finally{ if(loadingTile===key)loadingTile=null; el.style.display='none' } }
@@ -522,7 +523,7 @@ function row(l,a,b){return '<tr><td>'+l+'</td><td>'+a+'</td><td>'+(b===undefined
 const dot=c=>'<span class="dot" style="background:var(--'+c+')"></span>';
 function inZone(f,lim){const res={cls:{},cat:{},b:{all:0,apt:0,house:0,yes:0}};
   facs.forEach(c=>{ if(c.kind!=='comp')return; const d=walk(f,c.g,c.o); if(d!=null&&d<=lim)res.cls[c.cls]=(res.cls[c.cls]||0)+1 });
-  B.pois.forEach(p=>{ if(p.c==='grocery')return; const d=walk(f,p.g,p.o); if(d==null||d>lim)return; const k=p.c==='service'?({cafe:'food',fast_food:'food',restaurant:'food',pub:'food',bar:'food',bank:'bank',atm:'bank',pharmacy:'pharm'}[p.v]||'svc'):p.c==='magnet'?({mall:'mall',marketplace:'market',school:'edu',kindergarten:'edu',university:'edu',college:'edu',hospital:'med',clinic:'med',hotel:'hotel',guest_house:'hotel',hostel:'hotel'}[p.v]||'mag'):p.c; res.cat[k]=(res.cat[k]||0)+1 });
+  B.pois.forEach(p=>{ if(p.c==='grocery')return; const d=walk(f,p.g,p.o); if(d==null||d>lim)return; const k=(p.c==='service'||p.c==='ftg')?({cafe:'food',fast_food:'food',restaurant:'food',pub:'food',bar:'food',bank:'bank',atm:'bank',pharmacy:'pharm'}[p.v]||'svc'):p.c==='magnet'?({mall:'mall',marketplace:'market',school:'edu',kindergarten:'edu',university:'edu',college:'edu',hospital:'med',clinic:'med',hotel:'hotel',guest_house:'hotel',hostel:'hotel'}[p.v]||'mag'):p.c; res.cat[k]=(res.cat[k]||0)+1 });
   B.hex.forEach(h=>{const d=walk(f,h[6],h[7]); if(d==null||d>lim)return; res.b.all+=h[1];res.b.apt+=h[2];res.b.house+=h[3];res.b.yes+=h[4]});
   return res}
 function nearest(f,cls){let best=null; facs.forEach(c=>{ if(c.kind!=='comp'||c.cls!==cls)return; const d=distQ(f.q,c.q); if(!best||d<best.d)best={d,c} }); if(!best)return null; return {n:best.c.name,d:best.d,w:walk(f,best.c.g,best.c.o)}}
@@ -636,12 +637,13 @@ function checksBlock(f){ const c=avgChecks(f.name);
 function hexLegend(){const v=document.getElementById('hexmode').value, sw=(c,t)=>'<span><span class="sw" style="background:var(--'+c+')"></span>'+t+'</span>';
   if(REG&&!detail()){document.getElementById('hexlegend').innerHTML=v==='off'?'':'<span>Оглядова карта, будинків OSM у шестикутнику ≈0,7 км²:</span>'+sw('hex1','1–19')+sw('hex2','20–59')+sw('hex3','60–149')+sw('hex4','150–399')+sw('hex5','400+');return}
   document.getElementById('hexlegend').innerHTML=v==='huff'?sw('hex1','до 5 %')+sw('hex2','5–15 %')+sw('hex3','15–30 %')+sw('hex4','30–50 %')+sw('hex5','50 % і більше'):v==='walk'?sw('hex5','до 400 м')+sw('hex4','до 800 м')+sw('hex3','до 1,2 км')+sw('hex2','до 1,6 км'):v==='bld'?sw('hex1','1–2')+sw('hex2','3–6')+sw('hex3','7–11')+sw('hex4','12–19')+sw('hex5','20+ будинків'):''}
-function layersBox(){const cnt={}; facs.forEach(f=>{if(f.kind==='comp'){const k=CK[f.cls];cnt[k]=(cnt[k]||0)+1}}); if(B)B.pois.forEach(p=>{if(p.c!=='grocery')cnt[p.c]=(cnt[p.c]||0)+1});
-  const lc={direct:'direct',format:'format',local:'local',other:'other',foodspec:'spec',nonfood:'spec',magnet:'magnet',service:'svc',stop:'stop',parking:'spec'};
+function layersBox(){const cnt={}; facs.forEach(f=>{if(f.kind==='comp'){const k=CK[f.cls];cnt[k]=(cnt[k]||0)+1}}); if(B)B.pois.forEach(p=>{if(p.c!=='grocery')cnt[p.c]=(cnt[p.c]||0)+1}); {const bt=BT.get(tileKey); if(bt)cnt.bld=bt.b.length}
+  const lc={ftg:'ftg',bld:'bld-res',direct:'direct',format:'format',local:'local',other:'other',foodspec:'spec',nonfood:'spec',magnet:'magnet',service:'svc',stop:'stop',parking:'spec'};
   document.getElementById('layers').innerHTML=LAYERS.map(l=>'<label><input type="checkbox" id="ly-'+l[0]+'" '+(on[l[0]]?'checked':'')+'><span class="dot" style="background:var(--'+lc[l[0]]+');margin:0"></span>'+l[1]+' <span class="sub">'+(cnt[l[0]]||0)+'</span></label>').join('');
   LAYERS.forEach(l=>document.getElementById('ly-'+l[0]).onchange=e=>{on[l[0]]=e.target.checked;draw()})}
 function srcBox(){const m=B?B.meta:{medapt:5,K:0.369,cap:{supermarket:2500,convenience:300}}, rm=REG.meta, out=S.stores.filter(s=>s.lat==null||s.lon==null).map(s=>s.name), ov=Object.keys(S.areas).length;
   document.getElementById('src').innerHTML=  '<p><b>Карта, конкуренти, будинки, вулиці:</b> OpenStreetMap, файли <a href="'+esc(rm.src[0])+'" target="_blank" rel="noopener">Закарпатської</a> та <a href="'+esc(rm.src[1])+'" target="_blank" rel="noopener">Івано-Франківської</a> областей, дані до '+esc(rm.osm)+'. Ліцензія '+esc(rm.license)+'.</p>'+
+  (BT.get(tileKey)?'<p><b>Контури будівель на цій ділянці:</b> OpenStreetMap ('+esc(BT.get(tileKey).meta.n)+' будівель), дані до '+esc(BT.get(tileKey).meta.osm)+', зібрано '+esc(BT.get(tileKey).meta.built)+'. Ліцензія ODbL 1.0. Колір: багатоквартирні, приватні, торгові й офісні, громадські, господарські.</p>':'')+'<p><b>Food to go:</b> кавʼярні, фастфуд і морозиво з OpenStreetMap (amenity=cafe, fast_food, ice_cream).</p>'+
   '<p><b>Ваші магазини, кандидати, площі, чеки, класи мереж:</b> ваша Google Таблиця, прочитано '+esc(S.read)+'.</p>'+
   ((S.extra||[]).length?'<p><b>Конкуренти, яких немає в OSM:</b> '+S.extra.length+' додано у вкладці «Додаткові конкуренти» вашої таблиці.</p>':'')+
   '<p><b>Зони 400 і 800 м:</b> шлях пішки вулицями й доріжками OSM; точка прив\'язується до найближчого перехрестя.</p>'+
@@ -706,7 +708,19 @@ function thmLegend(){ const sw=(c,t)=>'<div class="li"><span class="sym" style="
 // ---------- порівняння всіх точок: по черзі підвантажує ділянку кожної точки й рахує однакові показники
 let BENCH=null, CMP=null, cmpSort={k:null,dir:-1}, cmpFilter='all', busy=false;
 const TCACHE=new Map();
-async function getTile(key){ if(TCACHE.has(key))return TCACHE.get(key); const b=await (await fetch('data/t/'+key+'.json',{cache:'no-cache'})).json(); if(TCACHE.size>=24)TCACHE.delete(TCACHE.keys().next().value); TCACHE.set(key,b); return b}
+// Будівлі: окремий файл на ділянку (контури OSM), вантажиться лише при наближенні
+const BT=new Map(), BTL=new Set();
+async function getB(key){ if(BT.has(key)||BTL.has(key))return; BTL.add(key);
+  try{ const r=await fetch('data/b/'+key+'.json',{cache:'no-cache'}); if(!r.ok){BT.set(key,null);return}
+    const j=await r.json(); if(j.meta&&j.meta.enc==='d')j.b.forEach(x=>{const f=x[2]; for(let i=2;i<f.length;i++)f[i]+=f[i-2]}); j.b.forEach(x=>{const f=x[2]; let a=1e9,b=1e9,c=-1e9,d=-1e9; for(let i=0;i<f.length;i+=2){if(f[i]<a)a=f[i]; if(f[i]>c)c=f[i]; if(f[i+1]<b)b=f[i+1]; if(f[i+1]>d)d=f[i+1]} x[3]=[a,b,c,d]});
+    BT.set(key,j); if(BT.size>12)BT.delete(BT.keys().next().value); if(key===tileKey){ if(S)layersBox(); draw() } }
+  catch(e){ BT.set(key,null) } finally{ BTL.delete(key) } }
+const BCOL=['bld','bld-res','bld','bld-com','bld-pub','bld-ind'];
+function drawBld(s){ const bt=BT.get(tileKey); if(!bt||!on.bld||s<0.12)return;
+  const x0=(0-view.tx)/view.s/DXq, x1=(W-view.tx)/view.s/DXq, y1=-(0-view.ty)/view.s/DYq, y0=-(H-view.ty)/view.s/DYq;
+  const groups=[[],[],[],[],[],[]]; bt.b.forEach(x=>{const bb=x[3]; if(bb[2]<x0||bb[0]>x1||bb[3]<y0||bb[1]>y1)return; groups[x[0]].push(x[2])});
+  groups.forEach((g,t)=>{ if(!g.length)return; ctx.beginPath(); g.forEach(f=>poly(f,true)); ctx.fillStyle=col[BCOL[t]]; ctx.fill(); if(s>0.5){ctx.lineWidth=Math.min(1.2,s*.9); ctx.strokeStyle=col['bld-edge']; ctx.setLineDash([]); ctx.stroke()} }) }
+async function getTile(key){ if(TCACHE.has(key))return TCACHE.get(key); const b=await (await fetch('data/t/'+key+'.json',{cache:'no-cache'})).json(); b.pois.forEach(p=>{if(p.c==='service'&&(p.v==='cafe'||p.v==='fast_food'||p.v==='ice_cream'))p.c='ftg'}); if(TCACHE.size>=24)TCACHE.delete(TCACHE.keys().next().value); TCACHE.set(key,b); return b}
 async function computeAll(progress){ const L=regionList(), groups=new Map();
   L.forEach(r=>{const t=tileOfQ(r.q), k=t[0]+'_'+t[1]; if(!groups.has(k))groups.set(k,[]); groups.get(k).push(r)});
   const keep=sel>=0&&facs[sel]?{kind:facs[sel].kind,name:facs[sel].name}:null, keepKey=tileKey, rows=[]; let done=0; busy=true;
