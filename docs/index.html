@@ -180,6 +180,7 @@ details>*:not(summary){margin-top:8px}
       <select id="hexmode">
         <option value="huff">Звідки прийдуть покупці (модель)</option>
         <option value="walk">Скільки йти пішки до точки</option>
+        <option value="pop">Населення (WorldPop, оцінка)</option>
         <option value="bld">Щільність забудови</option>
         <option value="off">Без заливки</option>
       </select>
@@ -390,6 +391,7 @@ function isoContour(f,lim){ f._iso=f._iso||{}; if(f._iso[lim])return f._iso[lim]
 function poly(flat,close){ctx.moveTo(sx(flat[0]),sy(flat[1])); for(let i=2;i<flat.length;i+=2)ctx.lineTo(sx(flat[i]),sy(flat[i+1])); if(close)ctx.closePath()}
 function lines(list,w,c,dash){ctx.beginPath(); list.forEach(l=>poly(l)); ctx.lineWidth=w; ctx.strokeStyle=c; ctx.setLineDash(dash||[]); ctx.lineJoin='round'; ctx.lineCap='round'; ctx.stroke(); ctx.setLineDash([])}
 function hexColor(h,i,P){const m=document.getElementById('hexmode').value, f=facs[sel];
+  if(m==='pop'){const v=h[8]||0; if(!v)return null; return v>=150?col.hex5:v>=80?col.hex4:v>=40?col.hex3:v>=15?col.hex2:col.hex1}
   if(m==='bld'){const n=h[1]; return n>=20?col.hex5:n>=12?col.hex4:n>=7?col.hex3:n>=3?col.hex2:col.hex1}
   if(m==='huff'){ if(!h[5])return null; const p=shareAt(P,i,sel); if(p<0.005)return null; return p>=.5?col.hex5:p>=.3?col.hex4:p>=.15?col.hex3:p>=.05?col.hex2:col.hex1}
   const w=walk(f,h[6],h[7]); if(w==null||w>1600)return null; return w<=400?col.hex5:w<=800?col.hex4:w<=1200?col.hex3:col.hex2}
@@ -424,7 +426,7 @@ function drawTile(s){ const f=sel>=0?facs[sel]:null;
   lines(B.water.filter(w=>w[0]==='l').map(w=>w[1]),Math.max(1.5,10*s),col.water) }
   if(!sat)drawBld(s);
   const hm=document.getElementById('hexmode').value;
-  if(S&&hm!=='off'&&(f||hm==='bld')){const P=f?(f.kind==='cand'?scenario(true):scenario(false)):null; ctx.globalAlpha=.6; B.hex.forEach((h,i)=>{const c=hexColor(h,i,P); if(!c)return; ctx.beginPath(); poly(h[0],true); ctx.fillStyle=c; ctx.fill()}); ctx.globalAlpha=1}
+  if(S&&hm!=='off'&&(f||hm==='bld'||hm==='pop')){const P=f?(f.kind==='cand'?scenario(true):scenario(false)):null; ctx.globalAlpha=.6; B.hex.forEach((h,i)=>{const c=hexColor(h,i,P); if(!c)return; ctx.beginPath(); poly(h[0],true); ctx.fillStyle=c; ctx.fill()}); ctx.globalAlpha=1}
   if(!sat){ if(s>0.28)lines(B.roads.c,Math.max(.6,2*s),col['road-edge']);
   lines(B.roads.b,Math.max(1,7*s)+1.2,col['road-edge']); lines(B.roads.a,Math.max(1.6,11*s)+1.4,col['road-edge']);
   lines(B.roads.b,Math.max(1,7*s),col.road); lines(B.roads.p,Math.max(1,6*s),col.road); lines(B.roads.a,Math.max(1.6,11*s),col.road);
@@ -521,10 +523,10 @@ async function loadTile(i,j){ const key=i+'_'+j; if(key===tileKey)return; if(!TI
 async function placeAt(q){ const t=tileOfQ(q); await loadTile(t[0],t[1]); if(!B||!qIn(q)){alert0('Тут немає даних OpenStreetMap про вулиці, точку не порахувати.');return} addTemp(q)}
 function row(l,a,b){return '<tr><td>'+l+'</td><td>'+a+'</td><td>'+(b===undefined?'':b)+'</td></tr>'}
 const dot=c=>'<span class="dot" style="background:var(--'+c+')"></span>';
-function inZone(f,lim){const res={cls:{},cat:{},b:{all:0,apt:0,house:0,yes:0}};
+function inZone(f,lim){const res={cls:{},cat:{},b:{all:0,apt:0,house:0,yes:0},pop:0};
   facs.forEach(c=>{ if(c.kind!=='comp')return; const d=walk(f,c.g,c.o); if(d!=null&&d<=lim)res.cls[c.cls]=(res.cls[c.cls]||0)+1 });
   B.pois.forEach(p=>{ if(p.c==='grocery')return; const d=walk(f,p.g,p.o); if(d==null||d>lim)return; const k=(p.c==='service'||p.c==='ftg')?({cafe:'food',fast_food:'food',restaurant:'food',pub:'food',bar:'food',bank:'bank',atm:'bank',pharmacy:'pharm'}[p.v]||'svc'):p.c==='magnet'?({mall:'mall',marketplace:'market',school:'edu',kindergarten:'edu',university:'edu',college:'edu',hospital:'med',clinic:'med',hotel:'hotel',guest_house:'hotel',hostel:'hotel'}[p.v]||'mag'):p.c; res.cat[k]=(res.cat[k]||0)+1 });
-  B.hex.forEach(h=>{const d=walk(f,h[6],h[7]); if(d==null||d>lim)return; res.b.all+=h[1];res.b.apt+=h[2];res.b.house+=h[3];res.b.yes+=h[4]});
+  B.hex.forEach(h=>{const d=walk(f,h[6],h[7]); if(d==null||d>lim)return; res.b.all+=h[1];res.b.apt+=h[2];res.b.house+=h[3];res.b.yes+=h[4]; res.pop+=(h[8]||0)});
   return res}
 function nearest(f,cls){let best=null; facs.forEach(c=>{ if(c.kind!=='comp'||c.cls!==cls)return; const d=distQ(f.q,c.q); if(!best||d<best.d)best={d,c} }); if(!best)return null; return {n:best.c.name,d:best.d,w:walk(f,best.c.g,best.c.o)}}
 // ---------- показники точки: одні й ті самі для картки й таблиці порівняння
@@ -537,7 +539,7 @@ function forecastFor(j){ const keep=sel; sel=j; cache={}; const base=scenario(fa
 function metricsFor(j){ const keep=sel; sel=j; cache={}; const f=facs[j], z4=inZone(f,400), z8=inZone(f,800), g=(o,k)=>o[k]||0;
   const P=f.kind==='cand'?scenario(true):scenario(false), h8=zoneStats(P,j,800), nd=nearest(f,'Прямі');
   const m={kind:f.kind,temp:!!f.temp,name:f.name,addr:f.addr,area:f.area,areaFromSheet:f.areaFromSheet,
-    bld10:z8.b.all, apt10:z8.b.apt, comp5:CLASSES.reduce((s,c)=>s+g(z4.cls,c),0), comp10:CLASSES.reduce((s,c)=>s+g(z8.cls,c),0), direct10:g(z8.cls,'Прямі'),
+    bld10:z8.b.all, apt10:z8.b.apt, pop5:B&&B.meta.pop?Math.round(z4.pop):null, pop10:B&&B.meta.pop?Math.round(z8.pop):null, comp5:CLASSES.reduce((s,c)=>s+g(z4.cls,c),0), comp10:CLASSES.reduce((s,c)=>s+g(z8.cls,c),0), direct10:g(z8.cls,'Прямі'),
     nearDirect:nd?(nd.w!=null?nd.w:null):null, nearDirectName:nd?nd.n:null, gen10:GEN.reduce((s,[k])=>s+g(z8.cat,k),0), stops10:g(z8.cat,'stop'), share10:h8.share, checks:null, checksSrc:null};
   if(f.kind==='own'){const c=avgChecks(f.name); if(c){m.checks=c.avg; m.checksSrc='факт'}}
   else {const fc=forecastFor(j); if(fc.med!=null){m.checks=fc.med; m.checksSrc='прогноз'; m.cannib=fc.can.reduce((s,x)=>s+(x.ch||0),0)}}
@@ -594,7 +596,7 @@ function card(){ if(!S)return; if(sel<0){home(); calibBox(); draw(); return}
   html+='<div class="sub" style="margin:10px 0 4px">Найближчий у кожному класі:</div><table><thead><tr><th></th><th>по прямій</th><th>пішки</th></tr></thead><tbody>'+CLASSES.map(c=>{const n=nearest(f,c); return n?'<tr><td>'+dot(CK[c])+c+'<br><span class="sub">'+esc(n.n)+'</span></td><td>'+mtxt(n.d)+'</td><td>'+mtxt(n.w)+'</td></tr>':'<tr><td>'+dot(CK[c])+c+'</td><td class="na" colspan="2">Немає в даних</td></tr>'}).join('')+'</tbody></table></details>';
   html+='<details><summary>Хто ділить покупців зони</summary><div class="sub">Як модель ділить покупців 10-хвилинної зони між магазинами.</div><table><thead><tr><th></th><th>5 хв</th><th>10 хв</th></tr></thead><tbody>'+row('Ця точка',pct(h4.share),pct(h8.share))+'</tbody></table><table style="margin-top:6px"><tbody>'+h8.take.slice(0,6).map(t=>{const c=facs[t[0]]; return '<tr><td>'+dot(c.kind==='own'?'own':c.kind==='cand'?'cand':CK[c.cls])+esc(c.kind==='own'?'SPAR «'+c.name+'»':c.name)+' <span class="sub">≈'+fmt(c.area)+' м²</span></td><td>'+pct(t[1])+'</td></tr>'}).join('')+'</tbody></table></details>';
   html+='<details><summary>Що приводить людей</summary><table><thead><tr><th></th><th>5 хв</th><th>10 хв</th></tr></thead><tbody>'+[['stop','Зупинки'],['parking','Паркінги'],['edu','Школи, садки, виші'],['med','Лікарні й клініки'],['mall','Торгові центри'],['market','Ринки'],['food','Кафе, ресторани, бари'],['bank','Банки й банкомати'],['pharm','Аптеки'],['hotel','Готелі']].map(([k,l])=>row(l,g(z4.cat,k),g(z8.cat,k))).join('')+'</tbody></table></details>';
-  html+='<details><summary>Забудова</summary><table><thead><tr><th></th><th>5 хв</th><th>10 хв</th></tr></thead><tbody>'+row('Будинків',fmt(z4.b.all),fmt(z8.b.all))+row('з них багатоквартирних',z4.b.apt,z8.b.apt)+row('з них приватних',z4.b.house,z8.b.house)+row('тип не вказано',z4.b.yes,z8.b.yes)+'<tr><td>Жителів</td><td class="na" colspan="2">Немає даних</td></tr></tbody></table><div class="sub">З OpenStreetMap. Перевіреного відкритого джерела кількості жителів по кварталах немає.</div></details>';
+  html+='<details><summary>Забудова</summary><table><thead><tr><th></th><th>5 хв</th><th>10 хв</th></tr></thead><tbody>'+row('Будинків',fmt(z4.b.all),fmt(z8.b.all))+row('з них багатоквартирних',z4.b.apt,z8.b.apt)+row('з них приватних',z4.b.house,z8.b.house)+row('тип не вказано',z4.b.yes,z8.b.yes)+(B&&B.meta.pop?row('Жителів ≈ (оцінка WorldPop '+esc(B.meta.pop.year)+')',fmt(Math.round(z4.pop/10)*10),fmt(Math.round(z8.pop/10)*10)):'<tr><td>Жителів</td><td class="na" colspan="2">Немає даних</td></tr>')+'</tbody></table><div class="sub">З OpenStreetMap. Перевіреного відкритого джерела кількості жителів по кварталах немає.</div></details>';
   const cb=f.kind==='own'?checksBlock(f)+profileBlock(f):twinsBlock(f); if(cb)html+='<details'+(f.kind==='own'?' open':'')+'><summary>'+(f.kind==='own'?'Чеки й профіль доби':'Профілі ваших магазинів поруч')+'</summary>'+cb+'</details>';
   const own=facs.map((o,j)=>[o,j]).filter(([o,j])=>o.kind==='own'&&j!==sel).map(([o,j])=>({o,j,d:distQ(f.q,o.q),w:walk(f,o.g,o.o)})).sort((a,b)=>a.d-b.d)[0];
   if(own)html+='<div class="sub" style="margin-top:12px">Найближчий ваш магазин: «'+esc(own.o.name)+'», '+mtxt(own.d)+' по прямій, '+(own.w==null?'пішки понад '+fmt((RMAX+300)/1000,1)+' км':mtxt(own.w)+' пішки')+'.</div>';
@@ -636,14 +638,14 @@ function checksBlock(f){ const c=avgChecks(f.name);
   return '<table><tbody>'+row('Середньо чеків на місяць',fmt(c.avg))+(c.rev?row('Середній виторг на місяць, грн',fmt(c.rev)):'')+row('Середній чек, грн',c.rev?fmt(c.rev/c.avg):na)+row('Період',esc(c.from)+' — '+esc(c.to)+' ('+c.n+' міс.)')+'</tbody></table>'}
 function hexLegend(){const v=document.getElementById('hexmode').value, sw=(c,t)=>'<span><span class="sw" style="background:var(--'+c+')"></span>'+t+'</span>';
   if(REG&&!detail()){document.getElementById('hexlegend').innerHTML=v==='off'?'':'<span>Оглядова карта, будинків OSM у шестикутнику ≈0,7 км²:</span>'+sw('hex1','1–19')+sw('hex2','20–59')+sw('hex3','60–149')+sw('hex4','150–399')+sw('hex5','400+');return}
-  document.getElementById('hexlegend').innerHTML=v==='huff'?sw('hex1','до 5 %')+sw('hex2','5–15 %')+sw('hex3','15–30 %')+sw('hex4','30–50 %')+sw('hex5','50 % і більше'):v==='walk'?sw('hex5','до 400 м')+sw('hex4','до 800 м')+sw('hex3','до 1,2 км')+sw('hex2','до 1,6 км'):v==='bld'?sw('hex1','1–2')+sw('hex2','3–6')+sw('hex3','7–11')+sw('hex4','12–19')+sw('hex5','20+ будинків'):''}
+  document.getElementById('hexlegend').innerHTML=v==='huff'?sw('hex1','до 5 %')+sw('hex2','5–15 %')+sw('hex3','15–30 %')+sw('hex4','30–50 %')+sw('hex5','50 % і більше'):v==='walk'?sw('hex5','до 400 м')+sw('hex4','до 800 м')+sw('hex3','до 1,2 км')+sw('hex2','до 1,6 км'):v==='bld'?sw('hex1','1–2')+sw('hex2','3–6')+sw('hex3','7–11')+sw('hex4','12–19')+sw('hex5','20+ будинків'):v==='pop'?(B&&B.meta.pop?'<span>Жителів у шестикутнику ≈1,5 га, оцінка WorldPop:</span>'+sw('hex1','до 15')+sw('hex2','15–39')+sw('hex3','40–79')+sw('hex4','80–149')+sw('hex5','150+'):'<span>Населення: немає даних на цій ділянці</span>'):''}
 function layersBox(){const cnt={}; facs.forEach(f=>{if(f.kind==='comp'){const k=CK[f.cls];cnt[k]=(cnt[k]||0)+1}}); if(B)B.pois.forEach(p=>{if(p.c!=='grocery')cnt[p.c]=(cnt[p.c]||0)+1}); {const bt=BT.get(tileKey); if(bt)cnt.bld=bt.b.length}
   const lc={ftg:'ftg',bld:'bld-res',direct:'direct',format:'format',local:'local',other:'other',foodspec:'spec',nonfood:'spec',magnet:'magnet',service:'svc',stop:'stop',parking:'spec'};
   document.getElementById('layers').innerHTML=LAYERS.map(l=>'<label><input type="checkbox" id="ly-'+l[0]+'" '+(on[l[0]]?'checked':'')+'><span class="dot" style="background:var(--'+lc[l[0]]+');margin:0"></span>'+l[1]+' <span class="sub">'+(cnt[l[0]]||0)+'</span></label>').join('');
   LAYERS.forEach(l=>document.getElementById('ly-'+l[0]).onchange=e=>{on[l[0]]=e.target.checked;draw()})}
 function srcBox(){const m=B?B.meta:{medapt:5,K:0.369,cap:{supermarket:2500,convenience:300}}, rm=REG.meta, out=S.stores.filter(s=>s.lat==null||s.lon==null).map(s=>s.name), ov=Object.keys(S.areas).length;
   document.getElementById('src').innerHTML=  '<p><b>Карта, конкуренти, будинки, вулиці:</b> OpenStreetMap, файли <a href="'+esc(rm.src[0])+'" target="_blank" rel="noopener">Закарпатської</a> та <a href="'+esc(rm.src[1])+'" target="_blank" rel="noopener">Івано-Франківської</a> областей, дані до '+esc(rm.osm)+'. Ліцензія '+esc(rm.license)+'.</p>'+
-  (BT.get(tileKey)?'<p><b>Контури будівель на цій ділянці:</b> OpenStreetMap ('+esc(BT.get(tileKey).meta.n)+' будівель), дані до '+esc(BT.get(tileKey).meta.osm)+', зібрано '+esc(BT.get(tileKey).meta.built)+'. Ліцензія ODbL 1.0. Колір: багатоквартирні, приватні, торгові й офісні, громадські, господарські.</p>':'')+'<p><b>Food to go:</b> кавʼярні, фастфуд і морозиво з OpenStreetMap (amenity=cafe, fast_food, ice_cream).</p>'+
+  (BT.get(tileKey)?'<p><b>Контури будівель на цій ділянці:</b> OpenStreetMap ('+esc(BT.get(tileKey).meta.n)+' будівель), дані до '+esc(BT.get(tileKey).meta.osm)+', зібрано '+esc(BT.get(tileKey).meta.built)+'. Ліцензія ODbL 1.0. Колір: багатоквартирні, приватні, торгові й офісні, громадські, господарські.</p>':'')+(B&&B.meta.pop?'<p><b>Населення:</b> '+esc(B.meta.pop.model)+', '+esc(B.meta.pop.year)+' рік, ліцензія '+esc(B.meta.pop.license)+', завантажено '+esc(B.meta.pop.loaded)+'. Це оцінка моделі, а не перепис: міграцію після 2022 року вона може не відображати. Підсумок у зоні — сума шестикутників H3 (≈1,5 га), до яких можна дійти пішки.</p>':'<p><b>Населення:</b> немає даних на цій ділянці.</p>')+'<p><b>Food to go:</b> кавʼярні, фастфуд і морозиво з OpenStreetMap (amenity=cafe, fast_food, ice_cream).</p>'+
   '<p><b>Ваші магазини, кандидати, площі, чеки, класи мереж:</b> ваша Google Таблиця, прочитано '+esc(S.read)+'.</p>'+
   ((S.extra||[]).length?'<p><b>Конкуренти, яких немає в OSM:</b> '+S.extra.length+' додано у вкладці «Додаткові конкуренти» вашої таблиці.</p>':'')+
   '<p><b>Зони 400 і 800 м:</b> шлях пішки вулицями й доріжками OSM; точка прив\'язується до найближчого перехрестя.</p>'+
