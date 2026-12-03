@@ -135,6 +135,17 @@ details>*:not(summary){margin-top:8px}
 .fxgrid{display:grid;gap:8px;margin-top:6px}.fxchips{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:4px;font-size:13px}.fxchips label{display:flex;align-items:center;gap:4px;cursor:pointer}
 #fxbox h4{margin:14px 0 4px;font-size:14px}.fxbars{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;height:90px;align-items:end;margin-top:4px}
 .fxbars div{display:flex;flex-direction:column;justify-content:flex-end;height:100%;font-size:9px;text-align:center;color:var(--muted,#6b7472)}.fxbars i{display:block;background:var(--own,#1d9a5b);border-radius:2px 2px 0 0}.fxbars i.n{opacity:.45}
+#report{position:fixed;inset:0;z-index:60;background:#e7eaf0;overflow:auto;color:#14181f;color-scheme:light}#report[hidden]{display:none}
+.rpbar{position:sticky;top:0;z-index:2;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:#fff;border-bottom:1px solid #d9dde5}.rpbar b{margin-right:auto}
+.rpslide{box-sizing:border-box;overflow:hidden;position:relative;width:min(1100px,96vw);min-height:calc(min(1100px,96vw)*0.5625);margin:18px auto;background:#fff;padding:34px 44px 54px;box-shadow:0 2px 10px rgba(0,0,0,.08);display:flex;flex-direction:column;font:15px/1.45 system-ui,sans-serif}
+.rpslide h2{font-size:26px;line-height:1.15;margin:0 0 14px;color:#0b1f4b}.rpslide h3{font-size:15px;margin:10px 0 4px;color:#0b1f4b}.rpslide table{border-collapse:collapse;width:100%;font-size:13.5px}.rpslide th,.rpslide td{border-bottom:1px solid #e3e6ec;padding:5px 8px;text-align:left}.rpslide th{color:#5b6378;font-weight:600}
+.rpslide footer{position:absolute;left:44px;right:44px;bottom:16px;font-size:11.5px;color:#7a8195;display:flex;justify-content:space-between;gap:20px}.rpslide .note{font-size:12.5px;color:#5b6378}
+.rptitle{background:#0b1f4b;color:#fff;justify-content:center}.rptitle h1{font-size:44px;line-height:1.05;margin:10px 0 16px;max-width:780px}.rptitle .kick{font-size:13px;color:#b9c3e4}.rptitle p{color:#d6dcf0;max-width:780px}.rptitle footer{color:#b9c3e4}
+.rptiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:14px}.rptiles .v{font-size:30px;font-weight:700;color:#e0115f;white-space:nowrap}.rptiles .l{font-size:12.5px;color:#5b6378}
+.rpcols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}.rpbody{display:block}.rpmap{width:62%;float:left;margin-right:20px;border:1px solid #e3e6ec}.rpside{width:34%!important}
+.rpsvg{width:100%;height:auto;display:block}.rpsvg text{font-size:12px;fill:#5b6378}.rpsvg .g{stroke:#e9ecf1}.rpsvg rect.b{fill:#1d9a5b}.rpsvg rect.b2{fill:#1d9a5b;opacity:.4}.rpsvg .ln{stroke:#e0115f;stroke-width:2.5;fill:none}
+.rpsvg circle.pt{fill:#a8b0c2}.rpsvg circle.an{fill:#2f6fe4}.rpsvg circle.me{fill:#e0115f}.rpsvg .mel{font-weight:700;fill:#14181f}
+@media print{body:has(#report:not([hidden]))>*:not(#report){display:none!important}#report{position:static;overflow:visible;background:#fff;padding:0!important;margin:0!important;display:block!important}.rpbar{display:none}.rpslide{width:297mm;height:209mm;min-height:0;margin:0!important;box-shadow:none;break-after:page;page-break-after:always;-webkit-print-color-adjust:exact;print-color-adjust:exact}.rpslide:last-child{break-after:auto!important;page-break-after:auto!important}@page{size:A4 landscape;margin:0}}
 @media print{ header,.zoom,#tip,#placehint,#help,#compare,#legend .hidep,.sig,.noprint,aside>section:not(#card),aside>details{display:none!important}
   body{display:block;height:auto} main{display:block} #mapwrap{height:52vh;break-inside:avoid;border:1px solid #ccc}
   aside{width:100%;border:0;overflow:visible;padding:10px 0} .kpis{grid-template-columns:repeat(3,1fr)} details>summary::after{content:''} }
@@ -578,7 +589,7 @@ function card(){ if(!S)return; if(sel<0){home(); calibBox(); draw(); return}
   const P=f.kind==='cand'?scenario(true):scenario(false), h4=zoneStats(P,sel,400), h8=zoneStats(P,sel,800);
   const kind=f.kind==='own'?'<span class="badge">ваш магазин</span>':f.temp?'<span class="badge cand">точка на карті</span>':'<span class="badge cand">кандидат</span>';
   let html='<button class="back noprint" type="button" id="back">← До всіх точок</button><h2>'+(f.kind==='own'?'SPAR «'+esc(f.name)+'»':esc(f.name))+kind+'</h2><div class="sub">'+esc(f.addr)+' · площа '+(f.areaFromSheet?fmt(f.area)+' м²':f.area?'≈'+fmt(f.area)+' м² ('+esc(f.areaNote)+')':'не вказана')+(f.format?' · '+esc(f.format):'')+(f.opened?' · відкрито '+esc(f.opened):'')+'</div>';
-  html+='<div class="row noprint" style="margin:10px 0 12px"><button class="btn" id="tocmp" type="button">Порівняти з іншими точками</button><button class="btn" id="print" type="button">Друк / PDF</button></div>';
+  html+='<div class="row noprint" style="margin:10px 0 12px"><button class="btn" id="tocmp" type="button">Порівняти з іншими точками</button><button class="btn" id="print" type="button">Звіт по точці / PDF</button></div>';
   if(f.temp)html+='<div class="row" style="margin-bottom:10px"><label for="tarea" class="sub">Площа майбутнього магазину, м²</label><input type="number" id="tarea" min="20" step="10" value="'+(f.area||'')+'" style="width:90px"><button class="btn" id="tdel" type="button">Прибрати точку</button></div>';
   if(f.facts){const L=f.facts.split('|').map(x=>x.trim()).filter(Boolean); html+='<div class="facts"><h3>Що відомо про точку</h3><ul>'+L.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>'+(f.note?'<div class="sub">'+esc(f.note)+'</div>':'')+'</div>'}
   if(f.assess){const L=f.assess.split('|').map(x=>x.trim()).filter(Boolean); html+='<div class="facts assess"><h3>Оцінка точки · робоча, не рішення</h3><ul>'+L.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>'}
@@ -607,7 +618,7 @@ function card(){ if(!S)return; if(sel<0){home(); calibBox(); draw(); return}
   document.getElementById('card').innerHTML=html;
   document.getElementById('back').onclick=goHome;
   document.getElementById('tocmp').onclick=openCompare;
-  document.getElementById('print').onclick=()=>window.print();
+  document.getElementById('print').onclick=()=>typeof openReport==='function'?openReport():window.print();
   const mb=document.getElementById('mkbench'); if(mb)mb.onclick=e=>{e.preventDefault(); openCompare()};
   if(f.temp){document.getElementById('tarea').onchange=e=>{f.area=+e.target.value||f.area; f.areaNote='введено вручну'; f.areaFromSheet=false; cache={}; card(); draw()};
     document.getElementById('tdel').onclick=()=>{const j=facs.indexOf(f); temp=temp.filter(t=>t!==f); facs.splice(j,1); cache={}; goHome()}}
@@ -827,7 +838,7 @@ async function boot(){try{
 addEventListener('hashchange',()=>{ if(REG)goHash() });
 document.getElementById('signin').onclick=async()=>{const m=document.getElementById('gatemsg'); m.textContent='Відкриваю вхід Google…';
   try{ await signIn('select_account'); m.textContent='Читаю таблицю…';
-    await loadSheet(); document.getElementById('gate').hidden=true; hexLegend(); syncOut(); draw();
+    await loadSheet(); document.getElementById('gate').hidden=true; hexLegend(); syncOut(); draw(); if(typeof fxApplyHash==='function'&&fxApplyHash())return;
     let seen=null; try{seen=localStorage.getItem('geoHelpSeen')}catch(e){} if(!seen)openHelp() }
   catch(e){ m.textContent='Не вдалося: '+(e.message||e)+'.' } };
 document.getElementById('reload').onclick=async()=>{const b=document.getElementById('reload'); b.disabled=true; b.textContent='Читаю таблицю…'; try{await loadSheet(); draw()}catch(e){alert0('Не вдалося прочитати таблицю: '+(e.message||e))} b.disabled=false; b.textContent='Оновити з таблиці'};
@@ -848,6 +859,7 @@ boot();
   if (app && window.MutationObserver) new MutationObserver(upd).observe(app, { childList: true });
 })();
 </script>
-<script src="forecast.js?v=1"></script>
+<script src="forecast.js?v=3"></script>
+<script src="report.js?v=1"></script>
 </body>
 </html>

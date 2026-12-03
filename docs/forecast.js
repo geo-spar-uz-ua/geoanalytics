@@ -106,6 +106,7 @@ function fxRender(f){ const el=document.getElementById('fxbody'); if(!el)return;
     kpi(nf(SC?SC.total:null),'чеків на день за графіком '+FXST.open+':00–'+FXST.close+':00','розрахунок · погодинний профіль',' ')+
     kpi(F.avg?fmt(F.avg,0)+' грн':nf(null),'середній чек, медіана аналогів','ваша таблиця',' ')+
     kpi(F.med&&F.avg?fmt(F.med*F.avg*30.4/1e6,1)+' млн грн':nf(null),'виторг на місяць ≈ чеки × середній чек × 30,4','розрахунок',' ')+'</div>';
+  h+='<div class="row noprint" style="margin:8px 0"><button class="btn" id="fxrep" type="button">Звіт по точці / PDF</button><button class="btn" id="fxshare" type="button">Посилання для колег</button><span class="sub" id="fxshmsg" role="status"></span></div>';
   h+='<div class="sub">Період: '+(per[0]||'—')+' — '+(per[per.length-1]||'—')+'. «Ядро» — чеки аналога без чеків, де куплено лише товар одного з відділів. До ядра додаємо ввімкнені відділи з часткою, як у цього аналога, або медіаною мережі, якщо в аналога відділу немає. Внесок відділу — верхня межа.</div>';
   h+='<table style="margin-top:8px"><thead><tr><th>Аналог</th><th>чеків/день факт</th><th>ядро</th><th>прогноз</th><th>сер. чек</th></tr></thead><tbody>'+F.R.map(r=>'<tr><td>'+esc(r.a)+'</td><td>'+fmt(r.perday)+'</td><td>'+fmt(r.core)+'</td><td><b>'+nf(r.day)+'</b></td><td>'+fmt(r.avg)+'</td></tr>').join('')+'</tbody></table>';
   h+='<h4>Внесок відділів, % чеків «лише з відділом»</h4><table><thead><tr><th>Відділ</th>'+F.R.map(r=>'<th>'+esc(r.a)+'</th>').join('')+'<th>мережа</th></tr></thead><tbody>'+FXST.deps.map(d=>'<tr><td>'+esc(d)+'</td>'+F.R.map(r=>'<td>'+(r.used[d]?fmt(r.used[d].v*100,1)+' %'+(r.used[d].src==='цей магазин'?'':' *'):'—')+'</td>').join('')+'<td>'+(F.net[d]&&F.net[d].share!=null?fmt(F.net[d].share*100,1)+' %':'—')+'</td></tr>').join('')+'</tbody></table><div class="sub">* в аналога цього відділу немає, взято медіану мережі.</div>';
@@ -116,5 +117,30 @@ function fxRender(f){ const el=document.getElementById('fxbody'); if(!el)return;
   el.innerHTML=h;
   el.querySelectorAll('[data-an]').forEach(c=>c.onchange=()=>{const n=c.dataset.an; FXST.analogs=c.checked?[...FXST.analogs,n]:FXST.analogs.filter(x=>x!==n); fxRender(f)});
   el.querySelectorAll('[data-dep]').forEach(c=>c.onchange=()=>{const n=c.dataset.dep; FXST.deps=c.checked?[...FXST.deps,n]:FXST.deps.filter(x=>x!==n); fxRender(f)});
+  const rb=document.getElementById('fxrep'); if(rb)rb.onclick=()=>{if(typeof openReport==='function')openReport()};
+  const sb=document.getElementById('fxshare'); if(sb)sb.onclick=()=>fxShare(f);
   document.getElementById('fxo').onchange=e=>{FXST.open=+e.target.value; fxRender(f)};
   document.getElementById('fxc').onchange=e=>{FXST.close=+e.target.value; fxRender(f)} }
+
+/* Посилання на розрахунок: усе в адресі, нічого не зберігається окремо */
+function fxCalcUrl(f){ const p=new URLSearchParams();
+  if(f.temp){const ll=q2ll(f.q[0],f.q[1]); p.set('la',ll[1].toFixed(6)); p.set('lo',ll[0].toFixed(6)); if(f.area)p.set('ar',Math.round(f.area))}
+  else p.set('n',f.name);
+  p.set('an',(FXST.analogs||[]).join('|')); p.set('dp',(FXST.deps||[]).join('|')); p.set('o',FXST.open); p.set('c',FXST.close);
+  return location.origin+location.pathname+'#calc='+encodeURIComponent(p.toString()) }
+async function fxShare(f){ const u=fxCalcUrl(f), m=document.getElementById('fxshmsg');
+  let ok=false; try{await navigator.clipboard.writeText(u); ok=true}catch(e){}
+  if(m){m.innerHTML=(ok?' Скопійовано. ':' Скопіюйте: ')+'<input readonly style="width:260px" value="'+esc(u)+'" onfocus="this.select()">'}}
+function fxApplyHash(){ const h=location.hash.slice(1); if(!h.startsWith('calc='))return false;
+  let p; try{p=new URLSearchParams(decodeURIComponent(h.slice(5)))}catch(e){return false}
+  const sp=k=>(p.get(k)||'').split('|').filter(Boolean), f0={analogs:sp('an'),deps:sp('dp'),open:+p.get('o'),close:+p.get('c')};
+  let f=null;
+  if(p.get('n')){f=facs.find(x=>x.name===p.get('n'))}
+  else if(p.get('la')){ const q=toQ(+p.get('la'),+p.get('lo'));
+    f=temp.find(t=>t.q[0]===q[0]&&t.q[1]===q[1]);
+    if(!f){addTemp(q); f=temp[temp.length-1]; if(+p.get('ar')){f.area=+p.get('ar'); f.areaNote='з посилання'; f.areaFromSheet=false; cache={}}} }
+  if(!f)return false;
+  FXST.key=f.name; FXST.analogs=f0.analogs; FXST.deps=f0.deps;
+  if(Number.isFinite(f0.open))FXST.open=f0.open; if(Number.isFinite(f0.close)&&f0.close>0)FXST.close=f0.close;
+  select(facs.indexOf(f)); return true }
+addEventListener('hashchange',()=>{ if(typeof S!=='undefined'&&S)fxApplyHash() });
