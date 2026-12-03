@@ -132,6 +132,9 @@ details>*:not(summary){margin-top:8px}
 .cmp tr.bench td{font-weight:600;background:color-mix(in srgb,var(--ink) 6%,var(--panel));cursor:default}
 .cmp tr.cand td:first-child{color:var(--cand);font-weight:600}
 .m{font-size:10.5px;color:var(--muted);margin-left:3px}
+.fxgrid{display:grid;gap:8px;margin-top:6px}.fxchips{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:4px;font-size:13px}.fxchips label{display:flex;align-items:center;gap:4px;cursor:pointer}
+#fxbox h4{margin:14px 0 4px;font-size:14px}.fxbars{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;height:90px;align-items:end;margin-top:4px}
+.fxbars div{display:flex;flex-direction:column;justify-content:flex-end;height:100%;font-size:9px;text-align:center;color:var(--muted,#6b7472)}.fxbars i{display:block;background:var(--own,#1d9a5b);border-radius:2px 2px 0 0}.fxbars i.n{opacity:.45}
 @media print{ header,.zoom,#tip,#placehint,#help,#compare,#legend .hidep,.sig,.noprint,aside>section:not(#card),aside>details{display:none!important}
   body{display:block;height:auto} main{display:block} #mapwrap{height:52vh;break-inside:avoid;border:1px solid #ccc}
   aside{width:100%;border:0;overflow:visible;padding:10px 0} .kpis{grid-template-columns:repeat(3,1fr)} details>summary::after{content:''} }
@@ -592,6 +595,7 @@ function card(){ if(!S)return; if(sel<0){home(); calibBox(); draw(); return}
     kpi(fmt(m.gen10),'зупинок, шкіл, лікарень, ТЦ, ринків за 10 хв','OpenStreetMap',benchTxt('gen10'))+'</div>';
   html+='<div class="sub" style="margin-top:6px">10 хв пішки ≈ 800 м вулицями, 5 хв ≈ 400 м. '+(BENCH?'Медіана — серед ваших магазинів з координатами.':'<a href="#" id="mkbench">Порахувати медіану ваших магазинів для порівняння</a>')+'</div>';
   if(fc&&fc.can){html+='<h3 style="margin-top:14px">Що забере у ваших магазинів</h3>'+(fc.can.length?'<table><thead><tr><th></th><th>покупців</th><th>чеків/міс.</th></tr></thead><tbody>'+fc.can.map(x=>row('SPAR «'+esc(x.o.name)+'»','−'+pct(x.loss),x.ch==null?na:'−'+fmt(x.ch))).join('')+'</tbody></table>':'<div class="sub">Помітного перетоку з ваших магазинів модель не бачить.</div>')}
+  html+=fxBlock(f);
   html+='<details open><summary>Конкуренти поруч</summary><table><thead><tr><th></th><th>5 хв</th><th>10 хв</th></tr></thead><tbody>'+CLASSES.map(c=>row(dot(CK[c])+c,g(z4.cls,c),g(z8.cls,c))).join('')+row(dot('spec')+'Спеціалізовані продуктові',g(z4.cat,'foodspec'),g(z8.cat,'foodspec'))+row(dot('spec')+'Непродовольчі',g(z4.cat,'nonfood'),g(z8.cat,'nonfood'))+'</tbody></table>';
   html+='<div class="sub" style="margin:10px 0 4px">Найближчий у кожному класі:</div><table><thead><tr><th></th><th>по прямій</th><th>пішки</th></tr></thead><tbody>'+CLASSES.map(c=>{const n=nearest(f,c); return n?'<tr><td>'+dot(CK[c])+c+'<br><span class="sub">'+esc(n.n)+'</span></td><td>'+mtxt(n.d)+'</td><td>'+mtxt(n.w)+'</td></tr>':'<tr><td>'+dot(CK[c])+c+'</td><td class="na" colspan="2">Немає в даних</td></tr>'}).join('')+'</tbody></table></details>';
   html+='<details><summary>Хто ділить покупців зони</summary><div class="sub">Як модель ділить покупців 10-хвилинної зони між магазинами.</div><table><thead><tr><th></th><th>5 хв</th><th>10 хв</th></tr></thead><tbody>'+row('Ця точка',pct(h4.share),pct(h8.share))+'</tbody></table><table style="margin-top:6px"><tbody>'+h8.take.slice(0,6).map(t=>{const c=facs[t[0]]; return '<tr><td>'+dot(c.kind==='own'?'own':c.kind==='cand'?'cand':CK[c.cls])+esc(c.kind==='own'?'SPAR «'+c.name+'»':c.name)+' <span class="sub">≈'+fmt(c.area)+' м²</span></td><td>'+pct(t[1])+'</td></tr>'}).join('')+'</tbody></table></details>';
@@ -607,6 +611,7 @@ function card(){ if(!S)return; if(sel<0){home(); calibBox(); draw(); return}
   const mb=document.getElementById('mkbench'); if(mb)mb.onclick=e=>{e.preventDefault(); openCompare()};
   if(f.temp){document.getElementById('tarea').onchange=e=>{f.area=+e.target.value||f.area; f.areaNote='введено вручну'; f.areaFromSheet=false; cache={}; card(); draw()};
     document.getElementById('tdel').onclick=()=>{const j=facs.indexOf(f); temp=temp.filter(t=>t!==f); facs.splice(j,1); cache={}; goHome()}}
+  if(f.kind!=='own')fxMount(f);
   calibBox(); draw()}
 function profile(name){ if(!S.hours)return null; const rows=S.hours.filter(h=>h.store===String(name).trim()); if(!rows.length)return null;
   const m=rows.map(h=>h.month).sort().pop(), R=rows.filter(h=>h.month===m), by=Array(24).fill(0), dw=Array(8).fill(0); let all=0,rev=0,morn=0,eve=0,night=0;
@@ -843,5 +848,6 @@ boot();
   if (app && window.MutationObserver) new MutationObserver(upd).observe(app, { childList: true });
 })();
 </script>
+<script src="forecast.js?v=1"></script>
 </body>
 </html>
