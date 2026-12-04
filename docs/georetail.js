@@ -28,7 +28,7 @@ function grCarT(f,node,offm){ if(node==null||node<0||!f.DC)return null; const d=
 
 // ---------- контур досяжності для авто (той самий спосіб, що й для пішої зони)
 function grCarIso(f,lim){ f._ciso=f._ciso||{}; if(f._ciso[lim])return f._ciso[lim]; const GG=grCarG(); if(!GG||!f.DC)return [];
-  const N=GG.N, C=25, R=70, segs=[]; let x0=1e18,y0=1e18,x1=-1e18,y1=-1e18;
+  const N=GG.N, C=50, R=220, segs=[]; /* широкий буфер: зона, а не мереживо вулиць */ let x0=1e18,y0=1e18,x1=-1e18,y1=-1e18;
   for(let u=0;u<GG.n;u++){const du=f.DC[u]; if(!(du+f.co<=lim))continue; for(let k=GG.off[u];k<GG.off[u+1];k++){const v=GG.to[k]; if(v<u&&f.DC[v]+f.co<=lim)continue;
     const dv=f.DC[v], L=GG.len[k]; let t=1; if(!(dv+f.co<=lim))t=Math.max(0,Math.min(1,(lim-du-f.co)/L));
     const ax=N[2*u]*KXq, ay=N[2*u+1]*KYq, bx=ax+(N[2*v]*KXq-ax)*t, by=ay+(N[2*v+1]*KYq-ay)*t; segs.push([ax,ay,bx,by]);
@@ -44,7 +44,7 @@ function grCarIso(f,lim){ f._ciso=f._ciso||{}; if(f._ciso[lim])return f._ciso[li
     const P={1:[[Lf,T]],2:[[T,Rr]],3:[[Lf,Rr]],4:[[Rr,Bt]],5:[[Lf,T],[Rr,Bt]],6:[[T,Bt]],7:[[Lf,Bt]],8:[[Bt,Lf]],9:[[Bt,T]],10:[[T,Rr],[Bt,Lf]],11:[[Bt,Rr]],12:[[Rr,Lf]],13:[[Rr,T]],14:[[T,Lf]]}[m];
     P.forEach(([p,q])=>next.set(p,q))}
   const out=[], seen=new Set();
-  next.forEach((_,st)=>{ if(seen.has(st))return; const ring=[]; let k=st; while(k&&!seen.has(k)){seen.add(k); const [px,py]=pt(k); ring.push((x0+px*C)/KXq,(y0+py*C)/KYq); k=next.get(k)} if(ring.length>=24)out.push(ring) });
+  next.forEach((_,st)=>{ if(seen.has(st))return; const ring=[]; let k=st; while(k&&!seen.has(k)){seen.add(k); const [px,py]=pt(k); ring.push((x0+px*C)/KXq,(y0+py*C)/KYq); k=next.get(k)} if(ring.length>=24){let a=0; for(let i=0;i<ring.length;i+=2){const j=(i+2)%ring.length; a+=ring[i]*KXq*ring[j+1]*KYq-ring[j]*KXq*ring[i+1]*KYq} if(Math.abs(a/2)>=150000)out.push(ring)} });
   return f._ciso[lim]=out}
 
 // ---------- каталог факторів
@@ -310,9 +310,10 @@ drawTile=function(s){ _grDrawTile(s); if(!GR.car||!S||sel<0||!facs[sel]||!grCarG
 function grRegData(){ if(GR.reg&&GR.reg.cls===S.classes&&GR.reg.regn===REG)return GR.reg; const R=1200, hasPop=REG.dens.some(d=>d[4]>0);
   const bk=new Map(), key=(x,y)=>Math.floor(x*DXq/R)+','+Math.floor(y*DYq/R), put=(m,q,v)=>{const k=key(q[0],q[1]); (m.get(k)||m.set(k,[]).get(k)).push(v)};
   REG.groc.forEach(g=>{ const c=gcls(g); if(c==='Не конкурент')return; put(bk,[g[0],g[1]],[g[0],g[1]]) });
-  const pk=new Map(); REG.dens.forEach(d=>put(pk,[d[0],d[1]],d)); const own=regionList().filter(r=>r.kind==='own').map(r=>r.q);
+  const DN=REG.dens.filter(d=>d[2]>0); // лише клітинки з будинками OSM двох областей; WorldPop покриває і сусідні області
+  const pk=new Map(); DN.forEach(d=>put(pk,[d[0],d[1]],d)); const own=regionList().filter(r=>r.kind==='own').map(r=>r.q);
   const near=(m,q,f)=>{const i=Math.floor(q[0]*DXq/R), j=Math.floor(q[1]*DYq/R); for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const L=m.get((i+a)+','+(j+b)); if(L)L.forEach(x=>{ if(Math.hypot((x[0]-q[0])*DXq,(x[1]-q[1])*DYq)<=R)f(x) })}};
-  const cells=REG.dens.map(d=>{ let dem=0,sup=0; near(pk,d,x=>dem+=hasPop?(x[4]||0):x[2]); near(bk,d,()=>sup++); const ownD=Math.min(...own.map(q=>Math.hypot((q[0]-d[0])*DXq,(q[1]-d[1])*DYq)),1e9);
+  const cells=DN.map(d=>{ let dem=0,sup=0; near(pk,d,x=>dem+=hasPop?(x[4]||0):x[2]); near(bk,d,()=>sup++); const ownD=Math.min(...own.map(q=>Math.hypot((q[0]-d[0])*DXq,(q[1]-d[1])*DYq)),1e9);
     return {q:[d[0],d[1]],dem,sup,ownD,pot:dem/(sup+1),sat:dem>0?sup/(dem/1000):null} });
   const qs=(a,p)=>{a=a.filter(x=>x!=null).sort((x,y)=>x-y); return a.length?a[Math.floor((a.length-1)*p)]:null};
   const minDem=hasPop?1000:150, act=cells.filter(c=>c.dem>=minDem);
