@@ -86,9 +86,16 @@ function fxSchedule(day,analogs,open,close){const P=analogs.map(a=>fxHourProfile
 
 // ---------- блок у картці точки
 const FXST={analogs:null,deps:null,open:7,close:23,key:null};
-function fxDefaults(f){ if(FXST.key===f.name&&FXST.analogs)return; FXST.key=f.name;
+// Аналоги за замовчуванням для окремих точок (погоджено з Юлією 04.12.2026)
+const FX_PRESET={'SPAR Корона (експрес)':['Токіо','Ера','Буковель']};
+// Вибір аналогів запам'ятовується для кожної точки в цьому браузері
+function fxAnKey(f){ return f.temp?'q:'+f.q.join(','):f.name }
+function fxAnLoad(f){ try{ const m=JSON.parse(localStorage.getItem('fxAn')||'{}'); return m[fxAnKey(f)]||null }catch(e){ return null } }
+function fxAnSave(f){ try{ const m=JSON.parse(localStorage.getItem('fxAn')||'{}'); m[fxAnKey(f)]=FXST.analogs; localStorage.setItem('fxAn',JSON.stringify(m)) }catch(e){} }
+function fxDefaults(f){ if(FXST.key===fxAnKey(f)&&FXST.analogs)return; FXST.key=fxAnKey(f);
   const D=FX.data, own=facs.filter(o=>o.kind==='own'&&D&&D.stores[o.name]).map(o=>({n:o.name,d:distQ(f.q,o.q)})).sort((a,b)=>a.d-b.d);
-  FXST.analogs=own.slice(0,3).map(o=>o.n); if(FXST.analogs.length<3&&D)FXST.analogs=Object.keys(D.stores).slice(0,3);
+  const ok=a=>a&&a.length&&a.every(n=>D&&D.stores[n]), saved=fxAnLoad(f), pre=FX_PRESET[f.name];
+  FXST.analogs=ok(saved)?saved:ok(pre)?pre.slice():own.slice(0,3).map(o=>o.n); if(FXST.analogs.length<3&&!ok(saved)&&!ok(pre)&&D)FXST.analogs=Object.keys(D.stores).slice(0,3);
   FXST.deps=['Food to go','Тютюн'].filter(d=>D&&D.deps[d]) }
 function fxBlock(f){ if(f.kind==='own')return '';
   return '<details open id="fxbox"><summary>Прогноз за відділами й графіком</summary><div id="fxbody" class="sub">Завантажую дані з таблиці…</div></details>'}
@@ -115,7 +122,7 @@ function fxRender(f){ const el=document.getElementById('fxbody'); if(!el)return;
   if(F.med){const rows=FXST.deps.map(d=>{const c=F.R.map(r=>(r.s.cov[d]||0)>=FX_HAS?r.s.cov[d]:F.net[d]&&F.net[d].cov).filter(x=>x!=null); return [d,fxMed(c)]});
     h+='<h4>Попит по відділах</h4><table><thead><tr><th>Відділ</th><th>частка чеків з відділом</th><th>чеків з відділом на день</th></tr></thead><tbody>'+rows.map(([d,c])=>'<tr><td>'+esc(d)+'</td><td>'+(c==null?'—':fmt(c*100,1)+' %')+'</td><td>'+(c==null?'—':fmt(F.med*c))+'</td></tr>').join('')+'</tbody></table>'}
   el.innerHTML=h;
-  el.querySelectorAll('[data-an]').forEach(c=>c.onchange=()=>{const n=c.dataset.an; FXST.analogs=c.checked?[...FXST.analogs,n]:FXST.analogs.filter(x=>x!==n); fxRender(f)});
+  el.querySelectorAll('[data-an]').forEach(c=>c.onchange=()=>{const n=c.dataset.an; FXST.analogs=c.checked?[...FXST.analogs,n]:FXST.analogs.filter(x=>x!==n); fxAnSave(f); fxRender(f)});
   el.querySelectorAll('[data-dep]').forEach(c=>c.onchange=()=>{const n=c.dataset.dep; FXST.deps=c.checked?[...FXST.deps,n]:FXST.deps.filter(x=>x!==n); fxRender(f)});
   const rb=document.getElementById('fxrep'); if(rb)rb.onclick=()=>{if(typeof openReport==='function')openReport()};
   const sb=document.getElementById('fxshare'); if(sb)sb.onclick=()=>fxShare(f);
@@ -140,7 +147,7 @@ function fxApplyHash(){ const h=location.hash.slice(1); if(!h.startsWith('calc='
     f=temp.find(t=>t.q[0]===q[0]&&t.q[1]===q[1]);
     if(!f){addTemp(q); f=temp[temp.length-1]; if(+p.get('ar')){f.area=+p.get('ar'); f.areaNote='з посилання'; f.areaFromSheet=false; cache={}}} }
   if(!f)return false;
-  FXST.key=f.name; FXST.analogs=f0.analogs; FXST.deps=f0.deps;
+  FXST.key=fxAnKey(f); FXST.analogs=f0.analogs; FXST.deps=f0.deps;
   if(Number.isFinite(f0.open))FXST.open=f0.open; if(Number.isFinite(f0.close)&&f0.close>0)FXST.close=f0.close;
   select(facs.indexOf(f)); return true }
 addEventListener('hashchange',()=>{ if(typeof S!=='undefined'&&S)fxApplyHash() });
