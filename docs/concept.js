@@ -186,7 +186,29 @@ grScenarios=function(f){ _ccScen(f); try{ const t=document.querySelector('#grsce
 const _ccReport=openReport;
 openReport=async function(){ await _ccReport(); try{ const deck=document.getElementById('rpdeck'), b=document.getElementById('ccbody'); if(!deck||!b||sel<0)return;
   const tmp=document.createElement('div'); tmp.innerHTML=rpSlide('Концепція точки: обладнання, асортимент, події',b.innerHTML,'Робочі гіпотези з джерелами, не рішення'); const last=deck.lastElementChild; deck.insertBefore(tmp.firstElementChild,last);
+  rpPaginate(deck);
   deck.querySelectorAll('.rpslide footer span').forEach((s,i)=>s.textContent=i+1); const st=document.getElementById('rpst'); if(st)st.textContent=deck.children.length+' слайдів' }catch(e){} };
 // аналоги змінились — перерахувати сезонність і решту концепції
 const _ccFxRender=fxRender;
 fxRender=function(f){ _ccFxRender(f); try{ const b=document.getElementById('ccbody'); if(b&&facs[sel]===f)b.innerHTML=ccBlock(f) }catch(e){} };
+
+// ---------- розбити переповнені слайди на кілька сторінок під друк A4 (297×209 мм)
+function rpPaginate(deck){ if(!deck||!deck.getClientRects().length)return; let guard=0;
+  const fix=sl=>{sl.style.width='297mm';sl.style.height='209mm';sl.style.minHeight='0'}, unfix=sl=>{sl.style.width=sl.style.height=sl.style.minHeight=''};
+  const heading=el=>el&&(/^H[1-6]$/.test(el.tagName)||(el.tagName==='B'||el.tagName==='STRONG')||(el.children.length===1&&/^(B|STRONG)$/.test(el.firstElementChild.tagName)&&el.textContent.trim()===el.firstElementChild.textContent.trim()));
+  for(let k=0;k<deck.children.length&&guard<200;k++){ const sl=deck.children[k], body=sl.querySelector('.rpbody'); if(!body)continue; fix(sl);
+    while(guard++<200){ const top=sl.getBoundingClientRect().top, lim=top+sl.clientHeight-56, kids=[...body.children];
+      let i=kids.findIndex(c=>c.getBoundingClientRect().bottom>lim); if(i<0)break;
+      const c=kids[i], moved=[];
+      if(c.tagName==='DIV'&&c.children.length>1&&[...c.childNodes].every(n=>n.nodeType===1||!n.textContent.trim())){ c.replaceWith(...c.childNodes); continue } // розгорнути обгортку й спробувати ще раз
+      if(c.tagName==='TABLE'||c.tagName==='UL'||c.tagName==='OL'){ const rows=c.tagName==='TABLE'?[...c.querySelectorAll('tbody>tr')]:[...c.children]; const j=rows.findIndex(r=>r.getBoundingClientRect().bottom>lim);
+        if(j>0){ const cl=c.cloneNode(false); if(c.tagName==='TABLE'){ const th=c.querySelector('thead'); if(th)cl.appendChild(th.cloneNode(true)); const tb=document.createElement('tbody'); rows.slice(j).forEach(r=>tb.appendChild(r)); cl.appendChild(tb) } else rows.slice(j).forEach(r=>cl.appendChild(r));
+          moved.push(cl); i++ } }
+      if(!moved.length&&i===0)break; // один блок більший за сторінку — лишаємо як є
+      if(!moved.length&&i>0&&heading(kids[i-1]))i--;
+      moved.push(...kids.slice(i).filter(x=>!moved.includes(x)));
+      if(!moved.length)break;
+      const nx=sl.cloneNode(true), nb=nx.querySelector('.rpbody'); nb.innerHTML=''; moved.forEach(m=>nb.appendChild(m));
+      const h=nx.querySelector('h2'); if(h&&!/продовження/.test(h.textContent))h.textContent+=' (продовження)';
+      unfix(nx); sl.after(nx); break }
+    unfix(sl) } }
