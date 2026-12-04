@@ -177,7 +177,7 @@ details>*:not(summary){margin-top:8px}
       <div class="seg" role="group" aria-label="Фон карти"><button type="button" data-bg="scheme" aria-pressed="true">Схема</button><button type="button" data-bg="sat" aria-pressed="false">Супутник</button></div>
       <div class="seg" role="group" aria-label="Кольори"><button type="button" data-th="light" aria-pressed="false">Світла</button><button type="button" data-th="dark" aria-pressed="false">Темна</button><button type="button" data-th="auto" aria-pressed="true">Як у системі</button></div>
       <label class="lbl" for="thm">Аналітичний шар</label>
-      <select id="thm"><option value="none">Немає</option><option value="compdens">Щільність конкурентів</option><option value="coverage">Покриття вашою мережею</option><option value="gaps">Забудова без продуктових поруч</option></select>
+      <select id="thm"><option value="none">Немає</option><option value="compdens">Щільність конкурентів</option><option value="coverage">Покриття вашою мережею</option><option value="gaps">Забудова без продуктових поруч</option><option value="potential">Потенціал території</option><option value="saturation">Перенасичення продуктовими</option><option value="expand">Де відкривати: 15 зон</option></select>
     </div></details></div>
     <div id="esri" hidden>Супутник: Esri, Maxar, Earthstar Geographics, GIS User Community · Powered by Esri</div>
   </div>
@@ -861,5 +861,6 @@ boot();
 </script>
 <script src="forecast.js?v=3"></script>
 <script src="report.js?v=1"></script>
+<script src="georetail.js?v=1"></script>
 </body>
 </html>
