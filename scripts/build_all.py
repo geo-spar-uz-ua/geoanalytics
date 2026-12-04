@@ -133,11 +133,18 @@ for b in d['bld']:
         try: lv=max(1.0,float(b['lv']))
         except Exception: lv=5.0 if b['b'] in APT else 1.0
         if a>=30: c[1]+=a*lv
+# населення в шестикутниках ≈0,7 км² для аналітичних шарів (WorldPop, оцінка моделі)
+rpop=collections.defaultdict(float)
+if popsrc is not None:
+    allb=[min(p['lon'] for p in d['places'])-.1,min(p['lat'] for p in d['places'])-.1,max(p['lon'] for p in d['places'])+.1,max(p['lat'] for p in d['places'])+.1]
+    for c10,v in (pop_cells(allb) or {}).items(): rpop[h3.cell_to_parent(c10,8)]+=v
+for c,v in rpop.items():
+    if v>=100: dens[c]
 densout=[]
 for cell,(n,r) in dens.items():
-    la,lo=h3.cell_to_latlng(cell); densout.append(q(lo,la)+[n,round(r)])
+    la,lo=h3.cell_to_latlng(cell); densout.append(q(lo,la)+[n,round(r),round(rpop.get(cell,0.0))])
 R=dict(meta=dict(origin=[OX,OY],tw=TW,th=TH,bx=BX,by=BY,kxq=round(KX0/1e5,5),kyq=round(KY/1e5,5),osm=d['meta']['osm_timestamp'],src=SRC,license='ODbL 1.0',
-                 built=datetime.date.today().isoformat(),hexres=8),
+                 built=datetime.date.today().isoformat(),hexres=8,pop=POPMETA),
        tiles=tiles,groc=groc,places=places,roads=roads,dens=densout)
 s=json.dumps(R,ensure_ascii=False,separators=(',',':'))
 open(OUT+'/region.json','w').write(s)

@@ -4,12 +4,17 @@ import osmium, collections
 
 POI_KEYS=['shop','amenity','tourism','railway','highway','public_transport']
 AMEN={'marketplace','hospital','clinic','school','kindergarten','university','college','bank','atm','cafe','fast_food','restaurant','pub','bar','pharmacy','townhall','theatre','cinema','post_office','fuel','bus_station','parking','bicycle_rental'}
+# Додатково для каталогу факторів: громадські й побутові точки, офіси, спорт і відпочинок
+AMEN|={'place_of_worship','police','community_centre','parcel_locker','car_wash','charging_station','dentist','doctors','veterinary','library'}
+LEIS={'sports_centre','fitness_centre','stadium','swimming_pool','park','playground','pitch'}
 TOUR={'hotel','guest_house','hostel','attraction','museum'}
 PLACES={'city','town','village','hamlet'}
 def poi_cat(t):
     if 'shop' in t: return ('shop',t['shop'])
+    if 'office' in t: return ('office',t['office'])
     a=t.get('amenity')
     if a in AMEN: return ('amenity',a)
+    if t.get('leisure') in LEIS: return ('leisure',t['leisure'])
     if t.get('tourism') in TOUR: return ('tourism',t['tourism'])
     if t.get('railway') in ('station','halt'): return ('railway',t['railway'])
     if t.get('highway')=='bus_stop': return ('highway','bus_stop')

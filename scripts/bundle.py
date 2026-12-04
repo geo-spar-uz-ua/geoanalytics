@@ -61,6 +61,60 @@ def make_bundle(d, BBOX, ORIGIN, CITY, SRC, CORE, POP=None, POPMETA=None):
     def snap(lon,lat):
         x,y=xy(lon,lat); dd=(NXm-x)**2+(NYm-y)**2; i=int(dd.argmin()); return i, round(float(dd[i])**.5)
 
+    # ---- граф для авто: дороги, якими можна проїхати; вага — час у десятих частках секунди за швидкістю класу дороги.
+    # Швидкості — припущення без заторів і світлофорів, одностороння рух не враховано (так і підписано на сайті).
+    CARV={'motorway':90,'motorway_link':50,'trunk':70,'trunk_link':45,'primary':50,'primary_link':40,'secondary':45,'secondary_link':35,
+          'tertiary':40,'tertiary_link':30,'unclassified':35,'residential':25,'living_street':10,'service':15,'road':25}
+    ccoord={}; cadj=collections.defaultdict(dict)
+    for r in d['roads']:
+        v=CARV.get(r['h'])
+        if not v or r['access'] in ('private','no') or r['area']=='yes': continue
+        ns,pts=r['nodes'],r['pts']
+        if len(ns)!=len(pts): continue
+        for i,(n,p) in enumerate(zip(ns,pts)):
+            ccoord[n]=p
+            if i and ns[i-1]!=n:
+                ax,ay=xy(*pts[i-1]); bx,by=xy(*p); t=math.hypot(ax-bx,ay-by)/(v/3.6)*10
+                a=ns[i-1]
+                if n not in cadj[a] or t<cadj[a][n]: cadj[a][n]=t; cadj[n][a]=t
+    cseen={}; cc=0
+    for n in ccoord:
+        if n in cseen: continue
+        st=[n]; cseen[n]=cc
+        while st:
+            u=st.pop()
+            for w in cadj[u]:
+                if w not in cseen: cseen[w]=cc; st.append(w)
+        cc+=1
+    gc=None
+    if cseen:
+        cbig=collections.Counter(cseen.values()).most_common(1)[0][0]
+        ckeep=[n for n in ccoord if cseen[n]==cbig]
+        cjun=set(n for n in ckeep if len(cadj[n])!=2)
+        if not cjun and ckeep: cjun={ckeep[0]}
+        cidx={}; cnodes=[]
+        def cid(n):
+            if n not in cidx: cidx[n]=len(cnodes)//2; cnodes.extend(q(*ccoord[n]))
+            return cidx[n]
+        cedges=[]; cdone=set()
+        for s0 in cjun:
+            for nb in cadj[s0]:
+                if (s0,nb) in cdone: continue
+                tt=cadj[s0][nb]; prev,cur=s0,nb; cdone.add((s0,nb))
+                while cur not in cjun:
+                    nxt=[x for x in cadj[cur] if x!=prev]
+                    if not nxt: break
+                    nxt=nxt[0]; tt+=cadj[cur][nxt]; prev,cur=cur,nxt
+                cdone.add((cur,prev))
+                if s0!=cur: cedges.extend([cid(s0),cid(cur),max(1,round(tt))])
+        if cnodes:
+            gc=dict(n=cnodes,e=cedges)
+            CX=np.array(cnodes[0::2],float); CY=np.array(cnodes[1::2],float)
+            CXm=(CX/1e5+OX-LON0)*KX; CYm=(CY/1e5+OY-LAT0)*KY
+    def csnap(lon,lat):
+        if gc is None: return -1,0
+        x,y=xy(lon,lat); dd=(CXm-x)**2+(CYm-y)**2; i=int(dd.argmin()); return i, round(float(dd[i])**.5)
+
     # ---- buildings, footprints, demand weight
     APT={'apartments','residential','dormitory'}; HOUSE={'house','detached','semidetached_house','terrace','bungalow'}
     bpoly=[]; bmeta=[]
@@ -91,7 +145,8 @@ def make_bundle(d, BBOX, ORIGIN, CITY, SRC, CORE, POP=None, POPMETA=None):
     hexout=[]
     for c,(n,a,ho,ye,r) in hexes.items():
         lat,lon=h3.cell_to_latlng(c); i,off=snap(lon,lat)
-        hexout.append([ [v for la,lo in h3.cell_to_boundary(c) for v in q(lo,la)], n,a,ho,ye,round(r), i, off, round(POP.get(c,0.0),1) if POP else 0 ])
+        ci,coff=csnap(lon,lat)
+        hexout.append([ [v for la,lo in h3.cell_to_boundary(c) for v in q(lo,la)], n,a,ho,ye,round(r), i, off, round(POP.get(c,0.0),1) if POP else 0, ci, coff ])
 
     # ---- footprint lookup for area estimates
     tree=STRtree(bpoly); byid={b['id']:k for k,b in enumerate(bmeta)}
@@ -111,6 +166,7 @@ def make_bundle(d, BBOX, ORIGIN, CITY, SRC, CORE, POP=None, POPMETA=None):
     FOODSPEC={'greengrocer','butcher','bakery','alcohol','beverages','deli','pastry','confectionery','seafood','dairy','frozen_food','farm','kiosk'}
     NONFOOD={'department_store','chemist','variety_store','doityourself','hardware','houseware','clothes','shoes','electronics','furniture','cosmetics'}
     MAGNET={'marketplace','hospital','clinic','university','college','school','kindergarten','townhall','theatre','cinema','bus_station'}
+    MISC={'place_of_worship','police','community_centre','parcel_locker','car_wash','charging_station','dentist','doctors','veterinary','library'}
     SERVICE={'bank','atm','cafe','fast_food','restaurant','pub','bar','pharmacy','post_office','fuel'}
     def cat(p):
         k,v=p['k'],p['v']
@@ -121,7 +177,9 @@ def make_bundle(d, BBOX, ORIGIN, CITY, SRC, CORE, POP=None, POPMETA=None):
             if v in NONFOOD: return 'nonfood'
             return None
         if k=='amenity':
-            return 'magnet' if v in MAGNET else 'service' if v in SERVICE else 'parking' if v=='parking' else None
+            return 'magnet' if v in MAGNET else 'service' if v in SERVICE else 'parking' if v=='parking' else 'misc' if v in MISC else None
+        if k=='office': return 'office'
+        if k=='leisure': return 'leisure'
         if k in ('tourism','railway'): return 'magnet'
         if k=='highway': return 'stop'
     pois=[]; est=[]
@@ -130,6 +188,8 @@ def make_bundle(d, BBOX, ORIGIN, CITY, SRC, CORE, POP=None, POPMETA=None):
         if not c: continue
         i,off=snap(p['lon'],p['lat'])
         rec=dict(c=c,v=p['v'],n=p.get('name') or '',b=p.get('brand') or '',p=q(p['lon'],p['lat']),id=p['t']+'/'+str(p['id']),ts=p.get('ts','')[:10],g=i,o=off)
+        hi,ho=csnap(p['lon'],p['lat'])
+        if hi>=0: rec['h']=hi; rec['ho']=ho
         if c=='grocery':
             fp=footprint(p['lon'],p['lat'],p['id'] if p['t']=='way' else None)
             rec['ea']=round(min(fp*K,CAP[p['v']])) if fp else None
@@ -163,7 +223,7 @@ def make_bundle(d, BBOX, ORIGIN, CITY, SRC, CORE, POP=None, POPMETA=None):
         if r['h'] in MAJOR and r['name'] and r['name'] not in seenl and len(r['pts'])>=4:
             seenl.add(r['name']); m=r['pts'][len(r['pts'])//2]; labels.append([r['name']]+q(*m))
     B=dict(meta=dict(city=CITY,kxq=round(KX/1e5,5),kyq=round(KY/1e5,5),osm=d['meta']['osm_timestamp'],src=SRC,
-                     license='ODbL 1.0',built=__import__('datetime').date.today().isoformat(),origin=[OX,OY],bbox=BBOX,core=CORE,K=round(K,3),medapt=medapt,cap=CAP,nb=len(d['bld']),pop=POPMETA),
-           g=dict(n=nodes,e=edges), hex=hexout, pois=pois, roads=roads, water=water, rail=rail, labels=labels)
+                     license='ODbL 1.0',built=__import__('datetime').date.today().isoformat(),origin=[OX,OY],bbox=BBOX,core=CORE,K=round(K,3),medapt=medapt,cap=CAP,nb=len(d['bld']),pop=POPMETA,carv=CARV),
+           g=dict(n=nodes,e=edges), gc=gc, hex=hexout, pois=pois, roads=roads, water=water, rail=rail, labels=labels)
 
     return B
