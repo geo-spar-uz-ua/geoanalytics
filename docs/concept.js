@@ -212,3 +212,5 @@ function rpPaginate(deck){ if(!deck||!deck.getClientRects().length)return; let g
       const h=nx.querySelector('h2'); if(h&&!/продовження/.test(h.textContent))h.textContent+=' (продовження)';
       unfix(nx); sl.after(nx); break }
     unfix(sl) } }
+// перед друком ще раз перевірити розбивку (якщо звіт відкрили до оновлення сторінки або змінився вміст)
+window.addEventListener('beforeprint',()=>{ try{ const deck=document.getElementById('rpdeck'); if(!deck||!deck.children.length)return; rpPaginate(deck); deck.querySelectorAll('.rpslide footer span').forEach((s,i)=>s.textContent=i+1); const st=document.getElementById('rpst'); if(st)st.textContent=deck.children.length+' слайдів' }catch(e){} });
