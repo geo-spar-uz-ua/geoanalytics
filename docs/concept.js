@@ -148,7 +148,16 @@ function ccSeasonBlock(f){ const D=FX.data; if(!D)return '<h4>4. Сезонні�
 
 // ---------- блок у картці
 const CC_CLS={add:'var(--accent)',maybe:'var(--format)',base:'var(--other)',skip:'var(--direct)'};
-function ccBlock(f){ const F=GR.m&&GR.m.name===f.name?GR.m.F:null, R=ccReviews(f), E=ccEvents(f), C=B?ccCats(f,F,R):[], osm=B&&B.meta.osm?String(B.meta.osm).slice(0,10):'—';
+// для вже діючого вашого магазину — лише факти по ньому: ефект подій з чеків і сезонність; без гіпотез «що додати»
+function ccOwnBlock(f){ let h='<div class="sub">Факти по цьому магазину з ваших чеків. Гіпотези для нових точок тут не показуються.</div>';
+  const ev=(S.events||[]).filter(e=>e.d1&&e.lat!=null).map(e=>({e,x:(ccEffect(e)||[]).find(x=>x.store===f.name)})).filter(o=>o.x);
+  h+='<h4>Події поруч: як змінились чеки магазину</h4>';
+  if(!ev.length)h+='<div class="sub">'+(S.daily?'Подій у 2 км від магазину з даними «Чеки по днях» немає.':'Немає даних: вкладка «Чеки по днях» порожня.')+'</div>';
+  else{ h+='<table><thead><tr><th>Подія</th><th>коли</th><th>днів порівняно</th><th>зміна чеків</th></tr></thead><tbody>'+ev.map(({e,x})=>'<tr><td>'+esc(e.name)+'</td><td>'+ccD(e.d1)+(e.d2&&e.d2.getTime()!==e.d1.getTime()?'–'+ccD(e.d2):'')+'</td><td>'+x.days+'</td><td><b>'+(x.up>=0?'+':'')+fmt(x.up*100,1)+' %</b>'+(Math.abs(x.up)<.05?' <span class="m">звичайні коливання</span>':'')+'</td></tr>').join('')+'</tbody></table>';
+    h+='<div class="sub">Кожен день події проти медіани тих самих днів тижня за 1–4 тижні до й після (вкладка «Чеки по днях»). Зміна в межах ±5 % — звичайні коливання.</div>' }
+  h+=ccSeasonBlock(f).replace('<h4>4. ','<h4>');
+  return h }
+function ccBlock(f){ if(f.kind==='own')return ccOwnBlock(f); const F=GR.m&&GR.m.name===f.name?GR.m.F:null, R=ccReviews(f), E=ccEvents(f), C=B?ccCats(f,F,R):[], osm=B&&B.meta.osm?String(B.meta.osm).slice(0,10):'—';
   let h='<div class="sub">Робочі гіпотези для концепції точки з джерелами. Не рішення: перед впровадженням погодити.</div>';
   // 1. Обладнання й сервіс
   h+='<h4>1. Обладнання й сервіс: що кажуть покупці конкурентів</h4>';
@@ -173,7 +182,7 @@ function ccBlock(f){ const F=GR.m&&GR.m.name===f.name?GR.m.F:null, R=ccReviews(f
   return h }
 const _ccCard=card;
 card=function(){ _ccCard(); if(busy||!S||sel<0||!facs[sel])return; try{ const f=facs[sel], el=document.getElementById('card'); if(!el||document.getElementById('ccbox'))return;
-    const anchor=document.getElementById('grdec'), html='<details open id="ccbox"><summary>Концепція точки: що поставити, що додати, які події</summary><div id="ccbody"></div></details>';
+    const anchor=document.getElementById('grdec'), html='<details open id="ccbox"><summary>'+(f.kind==='own'?'Події й сезон: факт по магазину':'Концепція точки: що поставити, що додати, які події')+'</summary><div id="ccbody"></div></details>';
     if(anchor)anchor.insertAdjacentHTML('afterend',html); else el.insertAdjacentHTML('beforeend',html);
     const go=()=>{ const b=document.getElementById('ccbody'); if(b)b.innerHTML=ccBlock(f) }; go(); fxLoad().then(go).catch(()=>{}) }catch(e){ console.log('concept',e) } };
 
@@ -185,7 +194,7 @@ grScenarios=function(f){ _ccScen(f); try{ const t=document.querySelector('#grsce
 // ---------- слайд у звіті
 const _ccReport=openReport;
 openReport=async function(){ await _ccReport(); try{ const deck=document.getElementById('rpdeck'), b=document.getElementById('ccbody'); if(!deck||!b||sel<0)return;
-  const tmp=document.createElement('div'); tmp.innerHTML=rpSlide('Концепція точки: обладнання, асортимент, події',b.innerHTML,'Робочі гіпотези з джерелами, не рішення'); const last=deck.lastElementChild; deck.insertBefore(tmp.firstElementChild,last);
+  const tmp=document.createElement('div'); tmp.innerHTML=(facs[sel]&&facs[sel].kind==='own'?rpSlide('Події й сезон: факт по магазину',b.innerHTML,'З ваших чеків'):rpSlide('Концепція точки: обладнання, асортимент, події',b.innerHTML,'Робочі гіпотези з джерелами, не рішення')); const last=deck.lastElementChild; deck.insertBefore(tmp.firstElementChild,last);
   rpPaginate(deck);
   deck.querySelectorAll('.rpslide footer span').forEach((s,i)=>s.textContent=i+1); const st=document.getElementById('rpst'); if(st)st.textContent=deck.children.length+' слайдів' }catch(e){} };
 // аналоги змінились — перерахувати сезонність і решту концепції
