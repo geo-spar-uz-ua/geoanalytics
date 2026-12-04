@@ -81,11 +81,16 @@ getSheetData=async function(){ const s=await _ccSheet();
 function ccLL(f){ const ll=q2ll(f.q[0],f.q[1]); return {lat:ll[1],lon:ll[0]} }
 
 // ---------- відгуки → дії
-function ccReviews(f){ const L=(S.reviews||[]).filter(r=>r.point===f.name); if(!L.length)return null;
+// відгуки прив'язані до точки, для якої їх зібрали; точка на карті поруч (до 300 м) бере ті самі відгуки з позначкою, звідки вони
+function ccReviewSrc(f){ const own=(S.reviews||[]).filter(r=>r.point===f.name); if(own.length)return {L:own,from:null};
+  const pts=[...new Set((S.reviews||[]).map(r=>r.point))].map(n=>facs.find(x=>x.name===n)).filter(x=>x&&x.q);
+  const near=pts.map(x=>({x,d:distQ(f.q,x.q)})).filter(o=>o.d<=300).sort((a,b)=>a.d-b.d)[0];
+  return near?{L:(S.reviews||[]).filter(r=>r.point===near.x.name),from:near}:{L:[],from:null} }
+function ccReviews(f){ const RS=ccReviewSrc(f), L=RS.L; if(!L.length)return null;
   const fix=CC_THEMES.map(t=>({t,who:L.filter(r=>t.re.test(r.minus))})).filter(x=>x.who.length).sort((a,b)=>b.who.length-a.who.length);
   const plus=CC_PRAISE.map(t=>({t,who:L.filter(r=>t.re.test(r.plus))})).filter(x=>x.who.length).sort((a,b)=>b.who.length-a.who.length);
   const n=L.reduce((s,r)=>s+(r.n||0),0), dates=[...new Set(L.map(r=>r.date).filter(Boolean))];
-  return {L,fix,plus,n,dates,src:[...new Set(L.map(r=>r.src).filter(Boolean))]} }
+  return {L,fix,plus,n,dates,src:[...new Set(L.map(r=>r.src).filter(Boolean))],from:RS.from} }
 
 // ---------- події поруч
 function ccEvents(f){ const p=ccLL(f); return (S.events||[]).map(e=>{ const km=e.lat!=null&&e.lon!=null?ccKm(p.lat,p.lon,e.lat,e.lon):null; return {...e,km} })
@@ -161,7 +166,8 @@ function ccBlock(f){ if(f.kind==='own')return ccOwnBlock(f); const F=GR.m&&GR.m.
   let h='<div class="sub">Робочі гіпотези для концепції точки з джерелами. Не рішення: перед впровадженням погодити.</div>';
   // 1. Обладнання й сервіс
   h+='<h4>1. Обладнання й сервіс: що кажуть покупці конкурентів</h4>';
-  if(!R)h+='<div class="sub">Відгуків для цієї точки немає. Їх додають у вкладку «Відгуки конкурентів» (назва точки має збігатися з назвою кандидата).</div>';
+  if(!R)h+='<div class="na">Немає даних: відгуки конкурентів біля цієї точки ще не зібрані. Їх збирають окремо для кожної ділянки й вносять у вкладку «Відгуки конкурентів» (назва точки — як у «Кандидатах»).</div>';
+  else if(R.from)h+='<div class="sub">Відгуки зібрані для точки «'+esc(R.from.x.name)+'» за '+fmt(Math.round(R.from.d))+' м звідси: ті самі конкуренти поруч.</div>';
   else{ h+='<table><thead><tr><th>Що робимо</th><th>Чому</th></tr></thead><tbody>'+R.fix.map(x=>'<tr><td><b>'+esc(x.t.fix)+'</b></td><td>'+esc(x.t.t)+': скаржаться в '+x.who.length+' з '+R.L.length+' місць ('+esc(x.who.slice(0,4).map(r=>r.name).join('; '))+(x.who.length>4?'…':'')+')</td></tr>').join('')+'</tbody></table>';
     if(R.plus.length)h+='<div style="margin-top:6px"><b>За що хвалять конкурентів, тобто що мусимо мати теж:</b><ul>'+R.plus.map(x=>'<li>'+esc(x.t.use)+' <span class="sub">('+esc(x.t.t)+': '+esc(x.who.slice(0,4).map(r=>r.name).join('; '))+')</span></li>').join('')+'</ul></div>';
     h+='<div class="sub">'+R.L.length+' місць, ≈'+fmt(R.n)+' відгуків, зібрано '+esc(R.dates.join(', '))+' · '+esc(R.src.join('; '))+'. Думки окремих людей, не опитування.</div>';
