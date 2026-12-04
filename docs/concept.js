@@ -70,8 +70,8 @@ const ccKm=(la1,lo1,la2,lo2)=>Math.hypot((la1-la2)*111.2,(lo1-lo2)*111.2*Math.co
 // ---------- читання нових вкладок
 const _ccSheet=getSheetData;
 getSheetData=async function(){ const s=await _ccSheet();
-  try{ const [rv,ev,dl]=await Promise.all([readOpt('Відгуки конкурентів!A2:I'),readOpt('Події!A2:M'),readOpt('Чеки по днях!A2:D')]);
-    s.reviews=(rv||[]).map(r=>({point:str(r[0]),name:str(r[1]),addr:str(r[2]),dist:ccN(r[3]),n:ccN(r[4]),plus:str(r[5]),minus:str(r[6]),date:str(r[7]),src:str(r[8])})).filter(r=>r.point&&r.name);
+  try{ const [rv,ev,dl]=await Promise.all([readOpt('Відгуки конкурентів!A2:J'),readOpt('Події!A2:M'),readOpt('Чеки по днях!A2:D')]);
+    s.reviews=(rv||[]).map(r=>({point:str(r[0]),name:str(r[1]),addr:str(r[2]),dist:ccN(r[3]),n:ccN(r[4]),plus:str(r[5]),minus:str(r[6]),date:str(r[7]),src:str(r[8]),busy:str(r[9])})).filter(r=>r.point&&r.name);
     s.events=(ev||[]).map(r=>({name:str(r[0]),city:str(r[1]),place:str(r[2]),lat:ccN(r[3]),lon:ccN(r[4]),d1:ccDate(r[5]),d2:ccDate(r[6]),months:str(r[7]).replace('.',',').split(/[,; ]+/).map(Number).filter(x=>Number.isInteger(x)&&x>=1&&x<=12),who:str(r[8]),buy:str(r[9]),src:str(r[10]),checked:str(r[11]),note:str(r[12])})).filter(e=>e.name);
     s.daily=!dl||!dl.length?null:dl.map(r=>({store:str(r[0]),d:ccDate(r[1]),checks:ccN(r[2]),rev:ccN(r[3])})).filter(x=>x.store&&x.d&&x.checks) }
   catch(e){ s.reviews=s.reviews||[]; s.events=s.events||[] }
@@ -113,6 +113,37 @@ function ccCats(f,F,R){ const res=[]; const bad=new Set(R?R.fix.map(x=>x.t.k):[]
     else if(n5.length<=1&&strong.length){act='Додати як доповнення'; cls='maybe'} else if(n10.length>=3){act='Не дублювати: лише базовий мінімум'; cls='skip'} else {act='Базовий асортимент'; cls='base'}
     res.push({c,n5,n10,strong,dem,act,cls,dep,cov}) }); return res }
 
+// ---------- коли людно в конкурентів (Google «Популярний час», висновки з вкладки «Відгуки конкурентів», стовпчик J)
+function ccBusy(L){ const B=L.filter(r=>r.busy); if(!B.length)return '';
+  const num=(t,k)=>{const m=t.match(new RegExp(k+'[^:]*:\\s*(\\d+)')); return m?+m[1]:null};
+  const avg=k=>{const v=B.map(r=>num(r.busy,k)).filter(x=>x!=null); return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length):null};
+  const W={ранок:avg('ранок'),день:avg('день'),вечір:avg('вечір')}, top=Object.entries(W).filter(x=>x[1]!=null).sort((a,b)=>b[1]-a[1])[0];
+  const night=B.filter(r=>(num(r.busy,'ніч')||0)>=30).map(r=>r.name);
+  let h='<div style="margin-top:8px"><b>Коли людно в конкурентів</b> <span class="sub">(Google «Популярний час»: шкала відносно піку самого закладу, не кількість людей)</span><table><tbody>'+
+    B.map(r=>'<tr><td>'+esc(r.name)+(r.addr?'<span class="m">'+esc(r.addr)+'</span>':'')+'</td><td>'+esc(r.busy)+'</td></tr>').join('')+'</tbody></table>';
+  if(top)h+='<div>Загалом поруч у будні: ранок '+(W.ранок??'—')+', день '+(W.день??'—')+', вечір '+(W.вечір??'—')+' (середнє, % від піку). Найлюдніше — <b>'+top[0]+'</b>: на цей час повна викладка, гаряча вітрина й обидві каси.'+(night.length?' Уночі людно в цілодобових ('+esc(night.join(', '))+'): графік роботи вирішити свідомо.':'')+'</div>';
+  return h+'</div>' }
+
+// ---------- сезонність категорій у ваших магазинах (вкладка «Групи по місяцях»)
+const CC_SEAS=[['Морозиво',/^морозиво/i],['Мінеральна вода',/мінерал/i],['Солодкі води',/солодк.*вод/i],['Пиво',/^пиво/i],['Енергетики',/енерг/i],
+ ['Снеки: чіпси, горішки, сухарики',/чіпс|сухар|насінн|снек/i],['Соки',/^соки/i],['Food to go',null,'Food to go'],['Тютюн',null,'Тютюн']];
+function ccSeason(stores){ const D=FX.data; if(!D)return null; const groups=new Set(); Object.values(D.stores).forEach(st=>Object.values(st.g).forEach(m=>Object.keys(m.gr).forEach(g=>groups.add(g))));
+  const SUM=[6,7,8], WIN=[12,1,2];
+  return CC_SEAS.map(([t,re,dep])=>{ const G=[...groups].filter(g=>re?re.test(g):D.grpDep[g]===dep); if(!G.length)return {t,none:true};
+    const share=(names,months)=>{ let w=0,tot=0; names.forEach(n=>{const st=D.stores[n]; if(!st)return; Object.entries(st.g).forEach(([m,v])=>{ if(!months.includes(+m.slice(5)))return; tot+=v.total; G.forEach(g=>{ if(v.gr[g])w+=v.gr[g].w }) }) }); return tot?w/tot:null };
+    const all=Object.keys(D.stores), sel=stores.filter(n=>D.stores[n]);
+    const a={s:share(all,SUM),w:share(all,WIN)}, b=sel.length?{s:share(sel,SUM),w:share(sel,WIN)}:null;
+    return {t,G,a,b} }) }
+function ccSeasonBlock(f){ const D=FX.data; if(!D)return '<h4>4. Сезонність категорій</h4><div class="sub">Завантажую «Групи по місяцях»…</div>';
+  const st=f.kind==='own'?[f.name]:(FXST.analogs||[]), S2=ccSeason(st); if(!S2)return '';
+  const x=o=>o&&o.s!=null&&o.w?o.s/o.w:null, pc=v=>v==null?'—':fmt(v*100,1)+' %';
+  const tip=k=>k==null?'':k>=3?'Влітку в рази більше: окремий холодильник чи полиця на сезон':k>=1.3?'Влітку більше: додати місця в холодильнику й на полиці':k<=0.9?'Зимова категорія: влітку можна скоротити':'Рівно цілий рік';
+  const ms=[...new Set(Object.values(D.stores).flatMap(s=>Object.keys(s.g)))].sort();
+  return '<h4>4. Сезонність категорій у ваших магазинах</h4><table><thead><tr><th>Категорія</th><th>мережа: літо / зима</th><th>×</th><th>'+(f.kind==='own'?esc(f.name):'аналоги: '+esc(st.join(', ')))+'</th><th>що робити</th></tr></thead><tbody>'+
+    S2.map(r=>{ if(r.none)return '<tr><td>'+esc(r.t)+'</td><td colspan="4" class="na">Немає даних</td></tr>'; const ka=x(r.a), kb=x(r.b);
+      return '<tr><td>'+esc(r.t)+'</td><td>'+pc(r.a.s)+' / '+pc(r.a.w)+'</td><td><b>'+(ka==null?'—':'×'+fmt(ka,1))+'</b></td><td>'+(kb==null?'—':'×'+fmt(kb,1))+'</td><td>'+tip(kb??ka)+'</td></tr>' }).join('')+'</tbody></table>'+
+    '<div class="sub">Частка чеків, де є група: літо — червень–серпень, зима — грудень–лютий, за '+esc(ms[0]||'—')+' — '+esc(ms[ms.length-1]||'—')+'. Якщо в категорії кілька груп, частки додаються, тож це верхня межа.</div>' }
+
 // ---------- блок у картці
 const CC_CLS={add:'var(--accent)',maybe:'var(--format)',base:'var(--other)',skip:'var(--direct)'};
 function ccBlock(f){ const F=GR.m&&GR.m.name===f.name?GR.m.F:null, R=ccReviews(f), E=ccEvents(f), C=B?ccCats(f,F,R):[], osm=B&&B.meta.osm?String(B.meta.osm).slice(0,10):'—';
@@ -122,7 +153,8 @@ function ccBlock(f){ const F=GR.m&&GR.m.name===f.name?GR.m.F:null, R=ccReviews(f
   if(!R)h+='<div class="sub">Відгуків для цієї точки немає. Їх додають у вкладку «Відгуки конкурентів» (назва точки має збігатися з назвою кандидата).</div>';
   else{ h+='<table><thead><tr><th>Що робимо</th><th>Чому</th></tr></thead><tbody>'+R.fix.map(x=>'<tr><td><b>'+esc(x.t.fix)+'</b></td><td>'+esc(x.t.t)+': скаржаться в '+x.who.length+' з '+R.L.length+' місць ('+esc(x.who.slice(0,4).map(r=>r.name).join('; '))+(x.who.length>4?'…':'')+')</td></tr>').join('')+'</tbody></table>';
     if(R.plus.length)h+='<div style="margin-top:6px"><b>За що хвалять конкурентів, тобто що мусимо мати теж:</b><ul>'+R.plus.map(x=>'<li>'+esc(x.t.use)+' <span class="sub">('+esc(x.t.t)+': '+esc(x.who.slice(0,4).map(r=>r.name).join('; '))+')</span></li>').join('')+'</ul></div>';
-    h+='<div class="sub">'+R.L.length+' місць, ≈'+fmt(R.n)+' відгуків, зібрано '+esc(R.dates.join(', '))+' · '+esc(R.src.join('; '))+'. Думки окремих людей, не опитування.</div>' }
+    h+='<div class="sub">'+R.L.length+' місць, ≈'+fmt(R.n)+' відгуків, зібрано '+esc(R.dates.join(', '))+' · '+esc(R.src.join('; '))+'. Думки окремих людей, не опитування.</div>';
+    h+=ccBusy(R.L) }
   // 2. Асортимент
   h+='<h4>2. Асортимент: чого немає поруч і чи є на це попит</h4>';
   if(!C.length)h+='<div class="sub">Немає даних карти для цієї ділянки.</div>';
@@ -135,6 +167,7 @@ function ccBlock(f){ const F=GR.m&&GR.m.name===f.name?GR.m.F:null, R=ccReviews(f
       const when=e.d1?ccD(e.d1)+(e.d2&&e.d2.getTime()!==e.d1.getTime()?'–'+ccD(e.d2):''):(e.months.length?e.months.map(m=>MON[m]).join(', '):'—');
       return '<tr><td><b>'+esc(e.name)+'</b>'+(e.note?'<span class="m">'+esc(e.note)+'</span>':'')+'</td><td>'+esc(when)+'</td><td>'+esc(e.place)+'<span class="m">'+(e.km<=1.5?'поруч, ':'')+fmt(e.km,1)+' км</span></td><td>'+esc(e.buy||'—')+'<span class="m">гіпотеза</span></td><td>'+(ef&&ef.length?ef.map(x=>esc(x.store)+': '+(x.up>=0?'+':'')+fmt(x.up*100,0)+' %').join('; '):'<span class="na">Немає даних</span>')+'</td></tr>' }).join('')+'</tbody></table>';
     h+='<div class="sub">Джерела подій — у вкладці «Події». Ефект рахується з вкладки «Чеки по днях»: кожен день події проти медіани тих самих днів тижня за 4 тижні до й після (зміна в межах ±5 % — звичайні коливання), для ваших магазинів у 2 км від місця події. '+(S.daily?'':'Вкладка «Чеки по днях» ще порожня — запит для неї в проєкті «Геоаналітика».')+'</div>' }
+  h+=ccSeasonBlock(f);
   return h }
 const _ccCard=card;
 card=function(){ _ccCard(); if(busy||!S||sel<0||!facs[sel])return; try{ const f=facs[sel], el=document.getElementById('card'); if(!el||document.getElementById('ccbox'))return;
@@ -152,3 +185,6 @@ const _ccReport=openReport;
 openReport=async function(){ await _ccReport(); try{ const deck=document.getElementById('rpdeck'), b=document.getElementById('ccbody'); if(!deck||!b||sel<0)return;
   const tmp=document.createElement('div'); tmp.innerHTML=rpSlide('Концепція точки: обладнання, асортимент, події',b.innerHTML,'Робочі гіпотези з джерелами, не рішення'); const last=deck.lastElementChild; deck.insertBefore(tmp.firstElementChild,last);
   deck.querySelectorAll('.rpslide footer span').forEach((s,i)=>s.textContent=i+1); const st=document.getElementById('rpst'); if(st)st.textContent=deck.children.length+' слайдів' }catch(e){} };
+// аналоги змінились — перерахувати сезонність і решту концепції
+const _ccFxRender=fxRender;
+fxRender=function(f){ _ccFxRender(f); try{ const b=document.getElementById('ccbody'); if(b&&facs[sel]===f)b.innerHTML=ccBlock(f) }catch(e){} };
