@@ -117,11 +117,13 @@ function ccCats(f,F,R){ const res=[]; const bad=new Set(R?R.fix.map(x=>x.t.k):[]
 function ccBusy(L){ const B=L.filter(r=>r.busy); if(!B.length)return '';
   const num=(t,k)=>{const m=t.match(new RegExp(k+'[^:]*:\\s*(\\d+)')); return m?+m[1]:null};
   const avg=k=>{const v=B.map(r=>num(r.busy,k)).filter(x=>x!=null); return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length):null};
-  const W={ранок:avg('ранок'),день:avg('день'),вечір:avg('вечір')}, top=Object.entries(W).filter(x=>x[1]!=null).sort((a,b)=>b[1]-a[1])[0];
-  const night=B.filter(r=>(num(r.busy,'ніч')||0)>=30).map(r=>r.name);
+  const C=B.filter(r=>!/\(наш\)|вопак|spar|lubo/i.test(r.name)), avg2=k=>{const v=C.map(r=>num(r.busy,k)).filter(x=>x!=null); return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length):null};
+  const W={ранок:avg2('ранок'),день:avg2('день'),вечір:avg2('вечір')}, S2=Object.entries(W).filter(x=>x[1]!=null).sort((a,b)=>b[1]-a[1]);
+  const top=S2.length?[S2.length>1&&S2[0][1]-S2[1][1]<=5?S2[0][0]+' і '+S2[1][0]:S2[0][0]]:null;
+  const night=[...new Set(C.filter(r=>(num(r.busy,'ніч')||0)>=30).map(r=>r.name))];
   let h='<div style="margin-top:8px"><b>Коли людно в конкурентів</b> <span class="sub">(Google «Популярний час»: шкала відносно піку самого закладу, не кількість людей)</span><table><tbody>'+
     B.map(r=>'<tr><td>'+esc(r.name)+(r.addr?'<span class="m">'+esc(r.addr)+'</span>':'')+'</td><td>'+esc(r.busy)+'</td></tr>').join('')+'</tbody></table>';
-  if(top)h+='<div>Загалом поруч у будні: ранок '+(W.ранок??'—')+', день '+(W.день??'—')+', вечір '+(W.вечір??'—')+' (середнє, % від піку). Найлюдніше — <b>'+top[0]+'</b>: на цей час повна викладка, гаряча вітрина й обидві каси.'+(night.length?' Уночі людно в цілодобових ('+esc(night.join(', '))+'): графік роботи вирішити свідомо.':'')+'</div>';
+  if(top)h+='<div>Загалом у конкурентів поруч (без наших магазинів), будні: ранок '+(W.ранок??'—')+', день '+(W.день??'—')+', вечір '+(W.вечір??'—')+' (середнє, % від піку). Найлюдніше — <b>'+top[0]+'</b>: на цей час повна викладка, гаряча вітрина й обидві каси.'+(night.length?' Уночі людно в цілодобових ('+esc(night.join(', '))+'): графік роботи вирішити свідомо.':'')+'</div>';
   return h+'</div>' }
 
 // ---------- сезонність категорій у ваших магазинах (вкладка «Групи по місяцях»)
