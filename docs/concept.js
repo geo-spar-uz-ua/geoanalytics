@@ -90,13 +90,14 @@ function ccReviews(f){ const L=(S.reviews||[]).filter(r=>r.point===f.name); if(!
 // ---------- події поруч
 function ccEvents(f){ const p=ccLL(f); return (S.events||[]).map(e=>{ const km=e.lat!=null&&e.lon!=null?ccKm(p.lat,p.lon,e.lat,e.lon):null; return {...e,km} })
   .filter(e=>e.km!=null?e.km<=15:false).sort((a,b)=>(a.km<=1.5?0:1)-(b.km<=1.5?0:1)||(a.months[0]||13)-(b.months[0]||13)) }
-// ефект події на чеки ваших магазинів поруч: дні події проти тих самих днів тижня за 4 тижні до й після
+// ефект події на чеки ваших магазинів поруч: кожен день події проти медіани тих самих днів тижня за 4 тижні до й після
+// (медіана, щоб свята на кшталт Великодня в базі не перекошували порівняння)
 function ccEffect(e){ if(!S.daily||!e.d1)return null; const d2=e.d2||e.d1, near=S.stores.filter(s=>s.lat!=null&&e.lat!=null&&ccKm(+s.lat,+s.lon,e.lat,e.lon)<=2);
+  const med=a=>{a=[...a].sort((x,y)=>x-y); const k=a.length>>1; return a.length%2?a[k]:(a[k-1]+a[k])/2};
   const out=[]; near.forEach(s=>{ const rows=S.daily.filter(x=>x.store===s.name); if(!rows.length)return; const by=new Map(rows.map(x=>[x.d.getTime(),x.checks]));
-    let ev=0,base=0,ne=0,nb=0; for(let t=e.d1.getTime();t<=d2.getTime();t+=864e5){ const v=by.get(t); if(v==null)continue; ev+=v; ne++;
-      for(const k of [-28,-21,-14,-7,7,14,21,28]){ const b=by.get(t+k*864e5); if(b!=null){base+=b; nb++} } }
-    if(ne&&nb)out.push({store:s.name,ev:ev/ne,base:base/nb,up:(ev/ne)/(base/nb)-1,days:ne}) }); return out }
-
+    const r=[]; for(let t=e.d1.getTime();t<=d2.getTime();t+=864e5){ const v=by.get(t); if(v==null)continue;
+      const b=[-28,-21,-14,-7,7,14,21,28].map(k=>by.get(t+k*864e5)).filter(x=>x!=null); if(b.length>=3)r.push(v/med(b)-1) }
+    if(r.length)out.push({store:s.name,up:r.reduce((x,y)=>x+y,0)/r.length,days:r.length}) }); return out }
 // ---------- категорії: хто поруч і чи є попит
 function ccCats(f,F,R){ const res=[]; const bad=new Set(R?R.fix.map(x=>x.t.k):[]); const near=(lim,vs)=>B.pois.filter(p=>vs.includes(p.v)&&p.c!=='grocery').filter(p=>{const d=walk(f,p.g,p.o); return d!=null&&d<=lim});
   let D=null, per=null, net=null; if(FX.data){ D=FX.data; per=fxPeriod(D,12); net=fxNet(D,per) }
@@ -130,10 +131,10 @@ function ccBlock(f){ const F=GR.m&&GR.m.name===f.name?GR.m.F:null, R=ccReviews(f
   // 3. Події
   h+='<h4>3. Події й сезон поруч</h4>';
   if(!E.length)h+='<div class="sub">'+((S.events||[]).length?'Подій ближче 15 км у вкладці «Події» немає.':'Вкладка «Події» порожня.')+'</div>';
-  else{ h+='<table><thead><tr><th>Подія</th><th>коли</th><th>де</th><th>що купують більше</th><th>ефект на ваші чеки</th></tr></thead><tbody>'+E.map(e=>{ const ef=ccEffect(e);
+  else{ h+='<table><thead><tr><th>Подія</th><th>коли</th><th>де</th><th>що купують більше</th><th>ефект на чеки ваших магазинів у 2 км</th></tr></thead><tbody>'+E.map(e=>{ const ef=ccEffect(e);
       const when=e.d1?ccD(e.d1)+(e.d2&&e.d2.getTime()!==e.d1.getTime()?'–'+ccD(e.d2):''):(e.months.length?e.months.map(m=>MON[m]).join(', '):'—');
       return '<tr><td><b>'+esc(e.name)+'</b>'+(e.note?'<span class="m">'+esc(e.note)+'</span>':'')+'</td><td>'+esc(when)+'</td><td>'+esc(e.place)+'<span class="m">'+(e.km<=1.5?'поруч, ':'')+fmt(e.km,1)+' км</span></td><td>'+esc(e.buy||'—')+'<span class="m">гіпотеза</span></td><td>'+(ef&&ef.length?ef.map(x=>esc(x.store)+': '+(x.up>=0?'+':'')+fmt(x.up*100,0)+' %').join('; '):'<span class="na">Немає даних</span>')+'</td></tr>' }).join('')+'</tbody></table>';
-    h+='<div class="sub">Джерела подій — у вкладці «Події». Ефект рахується з вкладки «Чеки по днях»: середні чеки в дні події проти тих самих днів тижня за 4 тижні до й після, для ваших магазинів у 2 км від місця події. '+(S.daily?'':'Вкладка «Чеки по днях» ще порожня — запит для неї в проєкті «Геоаналітика».')+'</div>' }
+    h+='<div class="sub">Джерела подій — у вкладці «Події». Ефект рахується з вкладки «Чеки по днях»: кожен день події проти медіани тих самих днів тижня за 4 тижні до й після (зміна в межах ±5 % — звичайні коливання), для ваших магазинів у 2 км від місця події. '+(S.daily?'':'Вкладка «Чеки по днях» ще порожня — запит для неї в проєкті «Геоаналітика».')+'</div>' }
   return h }
 const _ccCard=card;
 card=function(){ _ccCard(); if(busy||!S||sel<0||!facs[sel])return; try{ const f=facs[sel], el=document.getElementById('card'); if(!el||document.getElementById('ccbox'))return;
