@@ -5,7 +5,7 @@ import osmium, collections
 POI_KEYS=['shop','amenity','tourism','railway','highway','public_transport']
 AMEN={'marketplace','hospital','clinic','school','kindergarten','university','college','bank','atm','cafe','fast_food','restaurant','pub','bar','pharmacy','townhall','theatre','cinema','post_office','fuel','bus_station','parking','bicycle_rental'}
 # Додатково для каталогу факторів: громадські й побутові точки, офіси, спорт і відпочинок
-AMEN|={'place_of_worship','police','community_centre','parcel_locker','car_wash','charging_station','dentist','doctors','veterinary','library'}
+AMEN|={'ice_cream','place_of_worship','police','community_centre','parcel_locker','car_wash','charging_station','dentist','doctors','veterinary','library'}
 LEIS={'sports_centre','fitness_centre','stadium','swimming_pool','park','playground','pitch'}
 TOUR={'hotel','guest_house','hostel','attraction','museum'}
 PLACES={'city','town','village','hamlet'}

@@ -167,15 +167,14 @@ def make_bundle(d, BBOX, ORIGIN, CITY, SRC, CORE, POP=None, POPMETA=None):
     NONFOOD={'department_store','chemist','variety_store','doityourself','hardware','houseware','clothes','shoes','electronics','furniture','cosmetics'}
     MAGNET={'marketplace','hospital','clinic','university','college','school','kindergarten','townhall','theatre','cinema','bus_station'}
     MISC={'place_of_worship','police','community_centre','parcel_locker','car_wash','charging_station','dentist','doctors','veterinary','library'}
-    SERVICE={'bank','atm','cafe','fast_food','restaurant','pub','bar','pharmacy','post_office','fuel'}
+    SERVICE={'ice_cream','bank','atm','cafe','fast_food','restaurant','pub','bar','pharmacy','post_office','fuel'}
     def cat(p):
         k,v=p['k'],p['v']
         if k=='shop':
             if v in CAP: return 'grocery'
             if v in FOODSPEC: return 'foodspec'
             if v=='mall': return 'magnet'
-            if v in NONFOOD: return 'nonfood'
-            return None
+            return 'nonfood'  # будь-який інший магазин (хімія, телефони, тютюн, квіти, сувеніри…): тип у v
         if k=='amenity':
             return 'magnet' if v in MAGNET else 'service' if v in SERVICE else 'parking' if v=='parking' else 'misc' if v in MISC else None
         if k=='office': return 'office'
